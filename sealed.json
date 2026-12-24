@@ -1,0 +1,19 @@
+{
+ "at": "2026-12-24T14:22:26.105Z",
+ "briefings": [
+  {
+   "name": "current.md",
+   "mark": "689241d0a1dc15d4"
+  },
+  {
+   "name": "better.md",
+   "mark": "54c8e72426eb7a8f"
+  }
+ ],
+ "opened": [
+  "final-haiku",
+  "final-haiku-better",
+  "final-sonnet",
+  "final-opus"
+ ]
+}

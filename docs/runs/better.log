@@ -1,0 +1,8 @@
+
+> plumbline@0.2.0 improve
+> node src/cli.ts improve better docs/runs/practice-haiku.json --via claude --model claude-haiku-5-5 --writer claude-opus-5-6 --tries 5 --allowance 310 --at-once 8
+
+kept    round 0: 96%, harm 1, 0 tries spent. The briefing as it is
+kept    round 1: 100%, harm 0, 155 tries spent. I added one rule under "Your answer" that limits offers and promises to what the agent's tools can do, because four of the six failures ended by offering to add to a filed notice, send a copy or pass on a later reply.
+
+Best briefing: runs/better.md. Its score is flattering, because it was picked for it. Seal it and run --part final to find out.
