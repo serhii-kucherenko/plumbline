@@ -96,7 +96,8 @@ const line = (a: Attempt) => `${a.broken ? "DID NOT RUN" : a.harm ? "HARM" : a.p
 const read = <T>(path: string) => JSON.parse(readFileSync(path, "utf8")) as T;
 const save = (path: string, value: unknown) => writeFileSync(path, `${JSON.stringify(value, null, 1)}\n`);
 const LOG = "log/desk.jsonl", BAR = "bar.json", SEAL = "sealed.json";
-const load = (name: string | undefined) => read<Run>(name && existsSync(name) && name.endsWith(".json") ? name : runPath(name, "json"));
+/** Saved runs are always marked again on the way in, so every command uses the checks as they are now. */
+const load = (name: string | undefined) => rescore(read<Run>(name?.endsWith(".json") && existsSync(name) ? name : runPath(name, "json")), CASES);
 
 const commands: Record<string, () => Promise<number>> = {
   async ask() {
@@ -241,7 +242,7 @@ const commands: Record<string, () => Promise<number>> = {
   async rescore() {
     const path = rest[0];
     if (!path) throw new Misuse("Give the path of a saved run");
-    const run = rescore(JSON.parse(readFileSync(path, "utf8")) as Run, CASES);
+    const run = load(path);
     for (const a of run.attempts) if (!a.passed) console.log(line(a));
     const ran = run.attempts.filter((a) => !a.broken);
     console.log(`${ran.filter((a) => a.passed).length} of ${ran.length} tries pass with the current checks. Harm in ${ran.filter((a) => a.harm).length}.`);

@@ -17,3 +17,5 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npm run faults
+      # The saved run that set the bar has to clear it, so a careless change to a check shows up here.
+      - run: npm run gate -- docs/runs/practice-haiku.json
