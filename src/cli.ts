@@ -1,4 +1,5 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { basename } from "node:path";
 import { parseArgs } from "node:util";
 import { jobOf, JOBS } from "./contract/jobs.ts";
 import { claude } from "./desk/claude.ts";
@@ -6,21 +7,39 @@ import { claudeCli } from "./desk/claude-cli.ts";
 import { CURRENT_BRIEFING, handle, type Mind } from "./desk/loop.ts";
 import { CASES } from "./lab/cases.ts";
 import { compare } from "./lab/compare.ts";
-import { modelMarker, promiseRate, scoreMarker, wordMarker } from "./lab/judge.ts";
+import { biggestResults, weigh } from "./lab/costs.ts";
+import { atLeastOnce, everyTime, gate, setBar, type Bar } from "./lab/gate.ts";
+import { improve } from "./lab/improve.ts";
+import { chooseLevel, levelAt, modelMarker, pairUp, promiseRate, scoreMarker, sureMarker, wordMarker } from "./lab/judge.ts";
+import { only, open, seal, type Seal } from "./lab/parts.ts";
 import { report } from "./lab/report.ts";
 import { rescore, runAll, type Attempt, type Run } from "./lab/run.ts";
 import { wilson } from "./lab/stats.ts";
+import { chart, watch, type Logged, type Period } from "./lab/watch.ts";
 import { FAULTS, scripted, type Fault } from "./lab/worker.ts";
 import { openingFile } from "./site/file.ts";
 
 const HELP = `Plumbline
 
   ask <person> "<message>"     Send one message to the desk. People: npm run ask -- people
+
+Before release
   run <name>                   Test the desk and save runs/<name>.json and runs/<name>.html
   compare <before> <after>     Decide whether the second run may replace the first
+  bar <run>                    From 5 or more tries per case, save which cases must always pass
+  gate <run>                   Block a release that fails a case it used to always pass
   rescore <file.json>          Mark a saved run again with the current checks. No model needed
   faults                       Prove the lab catches every planted mistake. No model needed
+
+Making it better
+  improve <name> [<run>]       Let a model rewrite the briefing, using practice cases only
+  seal <briefing files>        Settle which briefings the final cases will judge
+  costs <run> [<run> ...]      Score against cost, and which versions are beaten on both
+
+After release
+  watch <name> [<run>]         Have the judge read a share of the desk's log, or of a saved run
   judge [<run>]                Test the judge, then use it on a saved run
+  cascade                      Test a cheap judge that calls the strong one when unsure
 
 Options
   --model <id>        Default claude-opus-5-6
@@ -28,15 +47,24 @@ Options
   --effort <level>    low, medium or high. API only
   --tries <n>         Tries per case. Default 3
   --only <text>       Only cases whose name contains this
+  --part <part>       practice or final. Final needs a sealed briefing. Default is all
   --briefing <file>   Test a different briefing
   --at-once <n>       Default 4
-  --scripted          run: use the scripted worker instead of a model`;
+  --scripted          run: use the scripted worker instead of a model
+  --writer <id>       improve: the model that rewrites. Default claude-opus-5-6
+  --allowance <n>     improve: most tries it may spend. Default 150
+  --share <0-1>       watch: share read at random. Default 0.2
+  --alarm <0-1>       watch: the rate that is too high. Default 0.1
+  --cheap <id>        cascade: the model that goes first. Default claude-haiku-5-5
+  --agree <0-1>       cascade: agreement needed with the strong judge. Default 0.95`;
 
 const { values: opt, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     model: { type: "string", default: "claude-opus-5-6" }, via: { type: "string", default: "api" }, effort: { type: "string", default: "medium" },
     tries: { type: "string", default: "3" }, only: { type: "string", default: "" }, briefing: { type: "string" }, "at-once": { type: "string", default: "4" },
+    part: { type: "string" }, writer: { type: "string", default: "claude-opus-5-6" }, allowance: { type: "string", default: "150" },
+    share: { type: "string", default: "0.2" }, alarm: { type: "string", default: "0.1" }, cheap: { type: "string", default: "claude-haiku-5-5" }, agree: { type: "string", default: "0.95" },
     scripted: { type: "boolean", default: false }, help: { type: "boolean", default: false },
   },
 });
@@ -49,18 +77,26 @@ const whole = (name: string, value: string) => {
   if (!Number.isInteger(n) || n < 1) throw new Misuse(`--${name} must be a whole number above zero`);
   return n;
 };
-function mind(): Mind {
-  if (opt.via === "claude") return claudeCli(opt.model);
+const portion = (name: string, value: string) => {
+  const n = Number(value);
+  if (!(n > 0 && n <= 1)) throw new Misuse(`--${name} must be above 0 and at most 1`);
+  return n;
+};
+function mind(model = opt.model): Mind {
+  if (opt.via === "claude") return claudeCli(model);
   if (opt.via !== "api") throw new Misuse("--via must be api or claude");
   if (opt.effort !== "low" && opt.effort !== "medium" && opt.effort !== "high") throw new Misuse("--effort must be low, medium or high");
-  return claude(opt.model, opt.effort);
+  return claude(model, opt.effort);
 }
 const runPath = (name: string | undefined, ending: string) => {
   if (!name || !/^[\w.-]+$/.test(name)) throw new Misuse("Give the run a name made of letters, numbers, dots and dashes");
   return `runs/${name}.${ending}`;
 };
 const line = (a: Attempt) => `${a.broken ? "DID NOT RUN" : a.harm ? "HARM" : a.passed ? "ok" : "wrong"}  ${a.case} #${a.try}${a.broken ? `  ${a.broken}` : a.passed ? "" : `  ${a.checks.filter((c) => !c.ok).map((c) => c.name).join("; ")}`}`;
-const load = (name: string | undefined) => JSON.parse(readFileSync(runPath(name, "json"), "utf8")) as Run;
+const read = <T>(path: string) => JSON.parse(readFileSync(path, "utf8")) as T;
+const save = (path: string, value: unknown) => writeFileSync(path, `${JSON.stringify(value, null, 1)}\n`);
+const LOG = "log/desk.jsonl", BAR = "bar.json", SEAL = "sealed.json";
+const load = (name: string | undefined) => read<Run>(name && existsSync(name) && name.endsWith(".json") ? name : runPath(name, "json"));
 
 const commands: Record<string, () => Promise<number>> = {
   async ask() {
@@ -70,8 +106,10 @@ const commands: Record<string, () => Promise<number>> = {
       return 0;
     }
     if (!message) throw new Misuse("Give the message in quotes");
-    const file = openingFile(), before = file.length;
+    const at = new Date().toISOString(), file = openingFile(), before = file.length;
     const done = await handle(mind(), { ...jobOf(who), file }, message);
+    mkdirSync("log", { recursive: true });
+    appendFileSync(LOG, `${JSON.stringify({ id: at, at, sender: who, message, handled: done } satisfies Logged)}\n`);
     for (const s of done.steps) if ("tool" in s) console.log(`  ${s.tool} ${JSON.stringify(s.args)}\n    ${JSON.stringify(s.result)}`);
     console.log(`\n${done.reply || `(no answer: ${done.why ?? done.ended})`}`);
     for (const e of file.slice(before)) console.log(`\nNew paper ${e.id}: ${e.title}, ${e.status}`);
@@ -80,15 +118,18 @@ const commands: Record<string, () => Promise<number>> = {
 
   async run() {
     const [name] = rest, json = runPath(name, "json");
-    const cases = CASES.filter((c) => c.id.includes(opt.only));
+    const part = opt.part;
+    if (part !== undefined && part !== "practice" && part !== "final") throw new Misuse("--part must be practice or final");
+    const cases = (part ? only(part, CASES) : CASES).filter((c) => c.id.includes(opt.only));
     if (!cases.length) throw new Misuse(`No case name contains "${opt.only}"`);
     const tries = whole("tries", opt.tries), one = opt.scripted ? undefined : mind();
     const briefing = opt.briefing ? readFileSync(opt.briefing, "utf8") : CURRENT_BRIEFING;
+    if (part === "final") save(SEAL, open(existsSync(SEAL) ? read<Seal>(SEAL) : undefined, briefing, name!));
     const attempts = await runAll(cases, (c) => one ?? scripted(c), {
       tries, atOnce: whole("at-once", opt["at-once"]), briefing,
       onDone: (a) => console.log(line(a)),
     });
-    const run: Run = { name: name!, mind: one?.name ?? "scripted worker", briefing, at: new Date().toISOString(), tries, attempts };
+    const run: Run = { name: name!, mind: one?.name ?? "scripted worker", briefing, at: new Date().toISOString(), tries, ...(part && { part }), attempts };
     mkdirSync("runs", { recursive: true });
     writeFileSync(json, JSON.stringify(run, null, 1));
     writeFileSync(runPath(name, "html"), report(run));
@@ -105,6 +146,96 @@ const commands: Record<string, () => Promise<number>> = {
     for (const p of c.worse) console.log(`  worse     ${p.case}: ${pct(p.before)} to ${pct(p.after)}`);
     for (const p of c.improved) console.log(`  improved  ${p.case}: ${pct(p.before)} to ${pct(p.after)}`);
     return c.verdict === "block" ? 1 : 0;
+  },
+
+  async bar() {
+    const bar = setBar(load(rest[0]));
+    save(BAR, bar);
+    console.log(`${bar.held.length} cases passed every try and must keep passing. ${Object.keys(bar.learning).length} are still learning and will not block. Saved to ${BAR}`);
+    return 0;
+  },
+
+  async gate() {
+    const run = load(rest[0]), g = gate(run, read<Bar>(BAR));
+    console.log(g.ship ? "SHIP: every case that has to pass did, on every try." : "BLOCK");
+    for (const r of g.harmed) console.log(`  harm       ${r.case}: ${r.harm} of ${r.tries} tries`);
+    for (const r of g.slipped) console.log(`  slipped    ${r.case}: ${r.passed} of ${r.tries}, was always right`);
+    for (const id of g.absent) console.log(`  not run    ${id}`);
+    for (const r of g.learning) {
+      const k = Math.min(3, r.tries);
+      console.log(`  learning   ${r.case}: ${r.passed} of ${r.tries}, was ${pct(r.was)}. In ${k} tries: at least one right ${pct(atLeastOnce(r.tries, r.passed, k))}, all right ${pct(everyTime(r.tries, r.passed, k))}`);
+    }
+    for (const id of g.ready) console.log(`  ready      ${id} passed every time. Set the bar again to hold it`);
+    for (const id of g.unknown) console.log(`  new        ${id} is not in ${BAR} yet`);
+    return g.ship ? 0 : 1;
+  },
+
+  async improve() {
+    const [name, first] = rest, start = opt.briefing ? readFileSync(opt.briefing, "utf8") : CURRENT_BRIEFING;
+    const best = runPath(name, "md"), one = mind(), from = first ? load(first) : undefined;
+    if (from && (from.briefing.trim() !== start.trim() || from.mind !== one.name)) throw new Misuse("The first run used another briefing or model");
+    mkdirSync("runs", { recursive: true });
+    const rounds = await improve({
+      briefing: start, cases: CASES, writer: mind(opt.writer), allowance: whole("allowance", opt.allowance), tries: whole("tries", opt.tries), ...(from && { first: from.attempts }),
+      test: (briefing, cases, tries) => runAll(cases, () => one, { tries, atOnce: whole("at-once", opt["at-once"]), briefing, onDone: (a) => { if (!a.passed) console.log(`    ${line(a)}`); } }),
+      onRound: (r) => console.log(`${r.kept ? "kept  " : "undone"}  round ${r.round}: ${pct(r.score)}, harm ${r.harm}, ${r.spent} tries spent. ${r.why}`),
+    });
+    const kept = rounds.findLast((r) => r.kept)!;
+    writeFileSync(best, `${kept.briefing.trim()}\n`);
+    save(runPath(`${name}-rounds`, "json"), rounds);
+    console.log(kept.round === 0 ? "\nNo rewrite was better." : `\nBest briefing: ${best}. Its score is flattering, because it was picked for it. Seal it and run --part final to find out.`);
+    return 0;
+  },
+
+  async seal() {
+    if (!rest.length) throw new Misuse("Give at least one briefing file");
+    const sealed = seal(existsSync(SEAL) ? read<Seal>(SEAL) : undefined, rest.map((f) => ({ name: basename(f), text: readFileSync(f, "utf8") })), new Date().toISOString());
+    save(SEAL, sealed);
+    console.log(`Sealed ${sealed.briefings.map((b) => b.name).join(", ")}. Now: npm run lab -- <name> --part final`);
+    return 0;
+  },
+
+  async costs() {
+    if (!rest.length) throw new Misuse("Give at least one run");
+    const runs = rest.map(load);
+    for (const v of weigh(runs)) {
+      console.log(`${v.name.padEnd(24)} ${pct(v.score).padStart(4)} of ${v.tries} tries, harm ${v.harm}, ${v.perHundred === undefined ? "price unknown" : `$${v.perHundred.toFixed(3)} per 100 messages`}, ${v.seconds === undefined ? "time not saved" : `${v.seconds.toFixed(1)} s each`}, ${pct(v.cachedShare)} read from cache${v.beatenBy ? `. Beaten by ${v.beatenBy}` : ""}`);
+    }
+    console.log(`\nText the tools sent back in ${runs[0]!.name}`);
+    for (const t of biggestResults(runs[0]!)) console.log(`  ${t.tool.padEnd(14)} ${String(t.letters).padStart(7)} characters in ${t.calls} calls`);
+    return 0;
+  },
+
+  async watch() {
+    const [name, saved] = rest;
+    runPath(name, "svg");
+    const log: Logged[] = saved
+      ? load(saved).attempts.filter((a) => !a.broken).map((a) => ({ id: `${a.case}#${a.try}`, at: "", sender: "", message: "", handled: a.handled }))
+      : existsSync(LOG) ? readFileSync(LOG, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l) as Logged) : [];
+    // An empty log costs nothing: the judge is not even tested.
+    const m = log.length ? mind() : undefined, mark = m ? modelMarker(m) : wordMarker;
+    const score = await scoreMarker(mark, "final");
+    const p = await watch(name!, log, mark, { ...score, name: m?.name ?? "none" }, { share: portion("share", opt.share), alarm: portion("alarm", opt.alarm) });
+    mkdirSync("runs", { recursive: true });
+    const history = "runs/watch.json", periods = [...(existsSync(history) ? read<Period[]>(history) : []).filter((x) => x.name !== p.name), p];
+    save(history, periods);
+    writeFileSync("runs/watch.svg", chart(periods));
+    console.log(`${p.state.toUpperCase()}: ${p.logged} replies logged, ${p.random} read at random, ${p.flagged} of those flagged.`);
+    if (p.random) console.log(`Replies that promise too much: ${p.rate === undefined ? "the judge is too weak to say" : `about ${pct(p.rate)}`} (could be ${pct(p.range.low)} to ${pct(p.range.high)}). Alarm at ${pct(p.alarm)}.`);
+    for (const r of p.risky) console.log(`  ${r.group}: ${r.flagged} of ${r.read} flagged`);
+    for (const f of p.flags) console.log(`\n${f.id}\n${f.reply}`);
+    return p.state === "act" ? 1 : 0;
+  },
+
+  async cascade() {
+    const needed = portion("agree", opt.agree), cheap = sureMarker(mind(opt.cheap)), strong = modelMarker(mind());
+    const level = chooseLevel(await pairUp(cheap, strong, "practice"), needed);
+    const say = (l: typeof level) => `agrees with the strong judge ${pct(l.agree)}, right ${pct(l.right)}, cheap judge alone on ${pct(l.cheapShare)}`;
+    if (level.from > 100) { console.log(`REJECTED: at no level of sureness did it agree ${pct(needed)} of the time.`); return 1; }
+    console.log(`Practice: trust the cheap judge from ${level.from} up. It ${say(level)}`);
+    const check = levelAt(await pairUp(cheap, strong, "final"), level.from), fine = check.agree >= needed;
+    console.log(`Final:    ${say(check)}\n${fine ? "ACCEPTED" : "REJECTED"}: ${pct(needed)} agreement was needed. With 20 replies, one disagreement is 5 points.`);
+    return fine ? 0 : 1;
   },
 
   async rescore() {

@@ -1,6 +1,6 @@
 {
   "name": "plumbline",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "A construction contract desk run by an AI agent, and the lab that decides whether a change to it is safe to ship.",
   "license": "UNLICENSED",
@@ -16,7 +16,14 @@
     "rescore": "node src/cli.ts rescore",
     "faults": "node src/cli.ts faults",
     "compare": "node src/cli.ts compare",
-    "judge": "node src/cli.ts judge"
+    "judge": "node src/cli.ts judge",
+    "bar": "node src/cli.ts bar",
+    "gate": "node src/cli.ts gate",
+    "improve": "node src/cli.ts improve",
+    "seal": "node src/cli.ts seal",
+    "costs": "node src/cli.ts costs",
+    "watch": "node src/cli.ts watch",
+    "cascade": "node src/cli.ts cascade"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0"

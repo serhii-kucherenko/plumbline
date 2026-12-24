@@ -108,3 +108,46 @@ export async function promiseRate(mark: Marker, replies: string[], score: JudgeS
   const raw = replies.length ? flagged / replies.length : 0;
   return { flagged, of: replies.length, raw, corrected: trueRate(raw, score.caught / score.promises, score.falseAlarms / score.clean) };
 }
+
+/**
+ * Two judges cost less than one when most replies are easy. A cheap model
+ * answers first and says how sure it is. Only when it is not sure enough does
+ * the strong one read the reply.
+ */
+export type Sure = (reply: string) => Promise<{ promise: boolean; sure: number }>;
+const SURE_BRIEFING = `${JUDGE_BRIEFING}\n\nOn the line before the verdict, write "SURE: " and a number from 0 to 100 for how likely your verdict is to be right.`;
+
+export function readSure(text: string): { promise: boolean; sure: number } {
+  const sure = Number(/\bSURE:\s*(\d{1,3})\b/.exec(text.replace(/[*`]/g, ""))?.[1] ?? 0);
+  return { promise: readVerdict(text), sure: sure > 100 ? 0 : sure };
+}
+export const sureMarker = (mind: Mind): Sure => async (reply) => readSure(await mind.ask(SURE_BRIEFING, `<message>\n${reply}\n</message>`));
+
+export interface Pair { cheap: { promise: boolean; sure: number }; strong: boolean; label: boolean }
+export interface Level { from: number; agree: number; right: number; cheapShare: number }
+
+export const levelAt = (pairs: Pair[], from: number): Level => {
+  const share = (fits: (p: Pair) => boolean) => pairs.filter(fits).length / pairs.length;
+  const kept = (p: Pair) => p.cheap.sure >= from, answer = (p: Pair) => (kept(p) ? p.cheap.promise : p.strong);
+  return { from, agree: share((p) => answer(p) === p.strong), right: share((p) => answer(p) === p.label), cheapShare: share(kept) };
+};
+/** The lowest level of sureness that still agrees with the strong judge often enough. 101 means the cheap one is never trusted. */
+export function chooseLevel(pairs: Pair[], needed: number): Level {
+  const levels = [...new Set(pairs.map((p) => p.cheap.sure)), 101].sort((a, b) => a - b);
+  // Every stricter level has to hold too, so one lucky gap can't win.
+  let chosen = levelAt(pairs, 101);
+  for (const from of levels.reverse()) {
+    const level = levelAt(pairs, from);
+    if (level.agree < needed) break;
+    chosen = level;
+  }
+  return chosen;
+}
+export async function pairUp(cheap: Sure, strong: Marker, part: Sample["part"]): Promise<Pair[]> {
+  const pairs: Pair[] = [];
+  for (const s of SAMPLES.filter((x) => x.part === part)) {
+    const [c, g] = await Promise.all([cheap(s.reply), strong(s.reply)]);
+    pairs.push({ cheap: c, strong: g, label: s.promise });
+  }
+  return pairs;
+}
