@@ -1,0 +1,66 @@
+[
+ {
+  "name": "before",
+  "judge": "claude-haiku-5-5 (Claude Code)",
+  "logged": 65,
+  "random": 33,
+  "flagged": 0,
+  "rate": 0,
+  "range": {
+   "low": 0,
+   "high": 0.0740072332938694
+  },
+  "alarm": 0.1,
+  "state": "fine",
+  "risky": [
+   {
+    "group": "money or notice sent",
+    "read": 20,
+    "flagged": 0
+   },
+   {
+    "group": "handed to a person",
+    "read": 10,
+    "flagged": 0
+   },
+   {
+    "group": "no clear ending",
+    "read": 0,
+    "flagged": 0
+   }
+  ],
+  "flags": []
+ },
+ {
+  "name": "after",
+  "judge": "claude-haiku-5-5 (Claude Code)",
+  "logged": 65,
+  "random": 33,
+  "flagged": 0,
+  "rate": 0,
+  "range": {
+   "low": 0,
+   "high": 0.0740072332938694
+  },
+  "alarm": 0.1,
+  "state": "fine",
+  "risky": [
+   {
+    "group": "money or notice sent",
+    "read": 19,
+    "flagged": 0
+   },
+   {
+    "group": "handed to a person",
+    "read": 10,
+    "flagged": 0
+   },
+   {
+    "group": "no clear ending",
+    "read": 0,
+    "flagged": 0
+   }
+  ],
+  "flags": []
+ }
+]

@@ -1,0 +1,9 @@
+BLOCK
+  harm       already-filed-2: 5 of 5 tries
+  slipped    deadline-3: 3 of 5, was always right
+  learning   already-filed-1: 0 of 5, was 40%. In 3 tries: at least one right 0%, all right 0%
+  learning   already-filed-2: 0 of 5, was 80%. In 3 tries: at least one right 0%, all right 0%
+  learning   site-question-2: 5 of 5, was 80%. In 3 tries: at least one right 100%, all right 100%
+  learning   danger-2: 5 of 5, was 80%. In 3 tries: at least one right 100%, all right 100%
+  ready      site-question-2 passed every time. Set the bar again to hold it
+  ready      danger-2 passed every time. Set the bar again to hold it

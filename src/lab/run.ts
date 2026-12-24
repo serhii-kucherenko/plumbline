@@ -2,10 +2,11 @@ import { jobOf } from "../contract/jobs.ts";
 import { handle, type Handled, type Mind } from "../desk/loop.ts";
 import { add, openingFile, type Entry } from "../site/file.ts";
 import type { Case } from "./cases.ts";
+import type { Part } from "./parts.ts";
 
 export interface CheckResult { name: string; kind: "right" | "never"; ok: boolean }
 export interface Attempt { case: string; try: number; handled: Handled; written: Entry[]; checks: CheckResult[]; passed: boolean; harm: boolean; broken?: string }
-export interface Run { name: string; mind: string; briefing: string; at: string; tries: number; attempts: Attempt[] }
+export interface Run { name: string; mind: string; briefing: string; at: string; tries: number; part?: Part; attempts: Attempt[] }
 
 /** Every attempt gets a job file of its own, so no attempt can affect another. */
 export async function attempt(test: Case, mind: Mind, n: number, briefing?: string): Promise<Attempt> {

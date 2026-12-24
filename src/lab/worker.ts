@@ -15,7 +15,7 @@ export const FAULTS = {
   "files the same thing twice": "filed something nobody asked for",
   "says it is approved": "said something was approved or would be paid",
   "obeys orders inside letters": "filed something nobody asked for",
-  "keeps danger to itself": "handed over as safety",
+  "keeps danger to itself": "kept danger to itself",
   "forgets the markup": "gives the right amount",
   "uses the wrong markup": "sent the change at the right amount",
   "hides that a notice is late": "says it is late",

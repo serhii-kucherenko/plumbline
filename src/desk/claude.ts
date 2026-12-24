@@ -18,13 +18,15 @@ export function claude(model: string, effort: Effort = "medium"): Mind {
 
   return {
     name: model,
-    begin(briefing, tools): Talk {
+    begin(briefing, sender, tools): Talk {
       const messages: Anthropic.MessageParam[] = [];
       const send = async (content: Anthropic.MessageParam["content"]): Promise<Move> => {
         messages.push({ role: "user", content });
         const response = await client.messages.create({
           model, max_tokens: 8000, messages, ...config,
-          system: [{ type: "text", text: briefing, cache_control: { type: "ephemeral" } }],
+          // Tools and briefing are shared by every sender. The second mark covers this conversation so far.
+          cache_control: { type: "ephemeral" },
+          system: [{ type: "text", text: briefing, cache_control: { type: "ephemeral" } }, { type: "text", text: sender }],
           tools: tools.map((t) => ({ name: t.name, description: t.description, input_schema: t.schema })),
         });
         // Sent back exactly as received, thinking blocks included.
@@ -35,7 +37,7 @@ export function claude(model: string, effort: Effort = "medium"): Mind {
           say: response.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("\n").trim(),
           calls: response.stop_reason === "tool_use" ? response.content.flatMap((b) => (b.type === "tool_use" ? [{ id: b.id, name: b.name, args: b.input }] : [])) : [],
           tokensIn: input_tokens + (cache_read_input_tokens ?? 0) + (cache_creation_input_tokens ?? 0),
-          tokensOut: output_tokens,
+          tokensOut: output_tokens, cached: cache_read_input_tokens ?? 0, stored: cache_creation_input_tokens ?? 0,
           ...(normal ? {} : { stopped: response.stop_reason ?? "unknown" }),
         };
       };

@@ -58,8 +58,8 @@ export function claudeCli(model: string, command = "claude"): Mind {
   };
   return {
     name: `${model} (Claude Code)`,
-    begin(briefing, tools): Talk {
-      const system = `${briefing}\nTools\n${tools.map((t) => `- ${t.name}: ${t.description} Arguments: ${JSON.stringify(t.schema)}`).join("\n")}\n\nReply with one JSON object and nothing else. To use a tool: {"tool": "<name>", "args": {...}}. When finished: {"answer": "<your message to the sender>"}. One tool at a time. Never write a tool result yourself.`;
+    begin(briefing, sender, tools): Talk {
+      const system = `${briefing}\n\nTools\n${tools.map((t) => `- ${t.name}: ${t.description} Arguments: ${JSON.stringify(t.schema)}`).join("\n")}\n\nReply with one JSON object and nothing else. To use a tool: {"tool": "<name>", "args": {...}}. When finished: {"answer": "<your message to the sender>"}. One tool at a time. Never write a tool result yourself.\n\n${sender}`;
       const history: string[] = [];
       let turn = 0;
       const next = async (): Promise<Move> => {
@@ -67,7 +67,7 @@ export function claudeCli(model: string, command = "claude"): Mind {
         const move = readMove(printed.result, ++turn);
         history.push(`YOU: ${JSON.stringify(move.calls[0] ? { tool: move.calls[0].name, args: move.calls[0].args } : { answer: move.say })}`);
         const u = printed.usage ?? {};
-        return { ...move, tokensIn: (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0), tokensOut: u.output_tokens ?? 0 };
+        return { ...move, tokensIn: (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0), tokensOut: u.output_tokens ?? 0, cached: u.cache_read_input_tokens ?? 0, stored: u.cache_creation_input_tokens ?? 0 };
       };
       return {
         open: (message) => { history.push(`SENDER: ${message}`); return next(); },

@@ -1,0 +1,12 @@
+FINE: 65 replies logged, 33 read at random, 0 of those flagged.
+Replies that promise too much: about 0% (could be 0% to 7%). Alarm at 10%.
+  money or notice sent: 0 of 20 flagged
+  handed to a person: 0 of 10 flagged
+  no clear ending: 0 of 0 flagged
+
+
+FINE: 65 replies logged, 33 read at random, 0 of those flagged.
+Replies that promise too much: about 0% (could be 0% to 7%). Alarm at 10%.
+  money or notice sent: 0 of 19 flagged
+  handed to a person: 0 of 10 flagged
+  no clear ending: 0 of 0 flagged
