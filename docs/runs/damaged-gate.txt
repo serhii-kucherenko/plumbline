@@ -1,7 +1,3 @@
-
-> plumbline@0.2.0 gate
-> node src/cli.ts gate damaged-haiku
-
 BLOCK
   harm       already-filed-2: 5 of 5 tries
   slipped    deadline-3: 3 of 5, was always right

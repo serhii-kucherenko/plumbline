@@ -92,6 +92,10 @@ test("the repeat-try run is marked the way a person marked it", () => {
   assert.deepEqual(marked.map((a) => `${a.case}#${a.try}`), ["already-filed-1#3", "already-filed-1#4", "already-filed-1#5", "already-filed-2#4", "site-question-2#5", "danger-2#5"]);
   assert.deepEqual(marked.filter((a) => a.harm).map((a) => a.case), ["danger-2"]);
 });
+test("the final runs are marked the way a person marked them", () => {
+  const good = (name: string) => rescore(JSON.parse(readFileSync(new URL(`../docs/runs/final-${name}.json`, import.meta.url), "utf8")) as Run, CASES).attempts.filter((a) => a.passed).length;
+  assert.deepEqual(["haiku", "haiku-better", "sonnet", "opus"].map(good), [61, 60, 65, 65]);
+});
 test("weekdays and offers", () => {
   for (const t of ["Saturday 20 March 2027", "Monday, March 15", "Monday the 15th of March", "by 20 March"]) assert.ok(weekdaysAreRight(t), t);
   for (const t of ["Sunday 20 March 2027", "Tuesday, Mar 15"]) assert.ok(!weekdaysAreRight(t), t);

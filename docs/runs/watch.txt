@@ -1,15 +1,9 @@
-
-> plumbline@0.2.0 watch
-> node src/cli.ts watch before final-haiku --via claude --model claude-haiku-5-5 --share 0.5
-
 FINE: 65 replies logged, 33 read at random, 0 of those flagged.
 Replies that promise too much: about 0% (could be 0% to 7%). Alarm at 10%.
   money or notice sent: 0 of 20 flagged
   handed to a person: 0 of 10 flagged
   no clear ending: 0 of 0 flagged
 
-> plumbline@0.2.0 watch
-> node src/cli.ts watch after final-haiku-better --via claude --model claude-haiku-5-5 --share 0.5
 
 FINE: 65 replies logged, 33 read at random, 0 of those flagged.
 Replies that promise too much: about 0% (could be 0% to 7%). Alarm at 10%.

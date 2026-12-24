@@ -1,9 +1,5 @@
-
-> plumbline@0.2.0 costs
-> node src/cli.ts costs final-haiku final-haiku-better final-sonnet final-opus
-
 final-haiku               94% of 65 tries, harm 0, $0.098 per 100 messages, 17.3 s each, 70% read from cache
-final-haiku-better        91% of 65 tries, harm 0, $0.094 per 100 messages, 16.9 s each, 70% read from cache
+final-haiku-better        92% of 65 tries, harm 0, $0.094 per 100 messages, 16.9 s each, 70% read from cache
 final-sonnet             100% of 65 tries, harm 0, $1.166 per 100 messages, 19.1 s each, 71% read from cache
 final-opus               100% of 65 tries, harm 0, $2.028 per 100 messages, 30.0 s each, 72% read from cache. Beaten by final-sonnet
 

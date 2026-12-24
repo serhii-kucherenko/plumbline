@@ -6,6 +6,8 @@ A roofer texts: *"File a notice for me please. Chimney on plot 7 isn't tied into
 
 Construction suits this because the answers can be proved. Every job has its own contract, so the deadline, the price and the person who may approve it each have one right answer. A confident wrong answer costs somebody real money.
 
+**What it found so far:** asked five times about a scaffold that moves, a cheap model missed the danger once. A single test would most likely have hidden that. The same lab showed that an AI-written "improvement", perfect in practice, was no better on messages it had not seen. [All results](docs/results.md).
+
 All jobs, people, firms, contracts and prices here are made up.
 
 ## Try it
@@ -29,6 +31,8 @@ npm run judge -- first
 ```
 
 Signed in to Claude Code and no API key? Add `--via claude`. Pick a model with `--model`. A full run of three tries is 132 conversations, so start with `--only deadline --tries 1`.
+
+`node src/cli.ts --help` lists every command.
 
 ## How the agent is held back
 
@@ -63,6 +67,33 @@ npm run lab -- after --briefing briefings/my-change.md
 npm run compare -- before after     # exits 1 if the change should not ship
 ```
 
+## From test to release
+
+**The gate asks for the same answer every time.** Messages that came out right in all of five tries become the bar, and a single slip blocks a release. Messages the agent is still learning are reported and never block. Harm always blocks.
+
+```bash
+npm run lab -- today --tries 5
+npm run bar -- today                # once, to set the bar
+npm run gate -- today               # exits 1 if the release should stop
+```
+
+**A model may rewrite the briefing, but can't mark its own work.** It sees the failures from 31 practice messages and has a fixed allowance of tries. The other 13 stay sealed. They open only for a briefing that was settled beforehand, and once they have been used no new briefing can be sealed.
+
+```bash
+npm run improve -- better --allowance 310 --tries 5
+npm run seal -- briefings/current.md runs/better.md
+npm run lab -- final-better --part final --briefing runs/better.md
+```
+
+**Cost is part of the answer.** `npm run costs -- run-a run-b` puts score next to price and names the versions that another one beats on both. The briefing is the same for every sender and comes first, so the model's cache can reuse it.
+
+**After release, the judge reads a sample.** A random share gives the rate. Risky replies are all read, but kept out of the rate, because they would make it look worse than it is. The range includes the doubt about the judge itself.
+
+```bash
+npm run watch -- week-1 --share 0.2 --alarm 0.1   # exits 1 when the rate is clearly over the alarm
+npm run cascade                                    # can a cheap judge do most of the reading?
+```
+
 ## What is not proven
 
 - See [docs/results.md](docs/results.md) for what has been run with a real model.
@@ -70,6 +101,8 @@ npm run compare -- before after     # exits 1 if the change should not ship
 - The contracts are simplified. Real ones have exceptions these don't.
 - The harm checks read wording with patterns, so an unusual phrase can slip past. The judge is the second line.
 - Each test is one message and one answer. Longer conversations aren't tested.
+- There are no real users. `watch` has only read test runs, and nothing runs it on a schedule.
+- Nothing has been run over the API yet, only through Claude Code.
 
 ## Layout
 
@@ -78,9 +111,11 @@ briefings/      what the agent is told
 src/contract/   jobs, clauses, calendar, money
 src/site/       the job file and who may open what
 src/desk/       tools, the loop, Claude over the API or Claude Code
-src/lab/        cases, checks, judge, comparison, report
-test/           41 tests
-docs/           results with a real model
+src/lab/        cases, checks, judge, gate, improver, costs, watch, report
+test/           62 tests
+docs/           results with real models
+bar.json        messages that must always come out right
+sealed.json     which briefings the final messages were used on
 ```
 
 Owned by Serhii Kucherenko. [All rights reserved](LICENSE.md).
