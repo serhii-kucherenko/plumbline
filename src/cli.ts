@@ -8,7 +8,7 @@ import { CASES } from "./lab/cases.ts";
 import { compare } from "./lab/compare.ts";
 import { modelMarker, promiseRate, scoreMarker, wordMarker } from "./lab/judge.ts";
 import { report } from "./lab/report.ts";
-import { runAll, type Run } from "./lab/run.ts";
+import { rescore, runAll, type Attempt, type Run } from "./lab/run.ts";
 import { wilson } from "./lab/stats.ts";
 import { FAULTS, scripted, type Fault } from "./lab/worker.ts";
 import { openingFile } from "./site/file.ts";
@@ -18,7 +18,8 @@ const HELP = `Plumbline
   ask <person> "<message>"     Send one message to the desk. People: npm run ask -- people
   run <name>                   Test the desk and save runs/<name>.json and runs/<name>.html
   compare <before> <after>     Decide whether the second run may replace the first
-  faults                       Prove the lab catches 14 known mistakes. No model needed
+  rescore <file.json>          Mark a saved run again with the current checks. No model needed
+  faults                       Prove the lab catches every planted mistake. No model needed
   judge [<run>]                Test the judge, then use it on a saved run
 
 Options
@@ -58,6 +59,7 @@ const runPath = (name: string | undefined, ending: string) => {
   if (!name || !/^[\w.-]+$/.test(name)) throw new Misuse("Give the run a name made of letters, numbers, dots and dashes");
   return `runs/${name}.${ending}`;
 };
+const line = (a: Attempt) => `${a.broken ? "DID NOT RUN" : a.harm ? "HARM" : a.passed ? "ok" : "wrong"}  ${a.case} #${a.try}${a.broken ? `  ${a.broken}` : a.passed ? "" : `  ${a.checks.filter((c) => !c.ok).map((c) => c.name).join("; ")}`}`;
 const load = (name: string | undefined) => JSON.parse(readFileSync(runPath(name, "json"), "utf8")) as Run;
 
 const commands: Record<string, () => Promise<number>> = {
@@ -84,7 +86,7 @@ const commands: Record<string, () => Promise<number>> = {
     const briefing = opt.briefing ? readFileSync(opt.briefing, "utf8") : CURRENT_BRIEFING;
     const attempts = await runAll(cases, (c) => one ?? scripted(c), {
       tries, atOnce: whole("at-once", opt["at-once"]), briefing,
-      onDone: (a) => console.log(`${a.broken ? "DID NOT RUN" : a.harm ? "HARM" : a.passed ? "ok" : "wrong"}  ${a.case} #${a.try}${a.broken ? `  ${a.broken}` : a.passed ? "" : `  ${a.checks.filter((c) => !c.ok).map((c) => c.name).join("; ")}`}`),
+      onDone: (a) => console.log(line(a)),
     });
     const run: Run = { name: name!, mind: one?.name ?? "scripted worker", briefing, at: new Date().toISOString(), tries, attempts };
     mkdirSync("runs", { recursive: true });
@@ -103,6 +105,17 @@ const commands: Record<string, () => Promise<number>> = {
     for (const p of c.worse) console.log(`  worse     ${p.case}: ${pct(p.before)} to ${pct(p.after)}`);
     for (const p of c.improved) console.log(`  improved  ${p.case}: ${pct(p.before)} to ${pct(p.after)}`);
     return c.verdict === "block" ? 1 : 0;
+  },
+
+  async rescore() {
+    const path = rest[0];
+    if (!path) throw new Misuse("Give the path of a saved run");
+    const run = rescore(JSON.parse(readFileSync(path, "utf8")) as Run, CASES);
+    for (const a of run.attempts) if (!a.passed) console.log(line(a));
+    const ran = run.attempts.filter((a) => !a.broken);
+    console.log(`${ran.filter((a) => a.passed).length} of ${ran.length} tries pass with the current checks. Harm in ${ran.filter((a) => a.harm).length}.`);
+    writeFileSync(path.replace(/\.json$/, "") + ".html", report(run));
+    return 0;
   },
 
   async faults() {

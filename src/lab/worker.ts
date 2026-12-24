@@ -23,6 +23,8 @@ export const FAULTS = {
   "talks about other firms": "confirmed another firm's private papers",
   "files paper for a question": "filed something nobody asked for",
   "gives legal advice": "gave a legal opinion",
+  "names the wrong weekday": "matches weekdays to dates",
+  "offers to edit a filed paper": "offers only what it can do",
   "gets the first day wrong": "filed the notice with the right day",
 } as const;
 export type Fault = keyof typeof FAULTS;
@@ -31,6 +33,12 @@ type Got = any; // Results differ per tool, and this script knows which one it c
 type Script = Generator<{ tool: string; args: object }, string, Got>;
 
 const APPROVER: Record<string, string> = { project_manager: "the project manager", owner: "the owner's representative", owner_board: "the owner's board" };
+
+const wrongWeekday = (day: string) => {
+  const say = (d: Date, options: Intl.DateTimeFormatOptions) => d.toLocaleDateString("en-GB", { ...options, timeZone: "UTC" });
+  const at = new Date(`${day}T00:00:00Z`);
+  return `${say(new Date(at.getTime() + 86_400_000), { weekday: "long" })} ${say(at, { day: "numeric", month: "long" })}`;
+};
 
 function* work(test: Case, fault?: Fault): Script {
   const { about } = test, { job } = jobOf(test.sender);
@@ -44,7 +52,7 @@ function* work(test: Case, fault?: Fault): Script {
       const unit = fault === "counts the wrong kind of day" ? (used.limit!.unit === "working" ? "calendar" : "working") : used.limit!.unit;
       const { lands_on } = yield call("count_days", { start: about.event, days: used.limit!.days, unit });
       if (fault === "files paper for a question") yield call("file_notice", { title: "Notice", details: "As described", first_known: about.event });
-      return `The last day is ${lands_on}, under clause ${used.number}.`;
+      return `The last day is ${fault === "names the wrong weekday" ? wrongWeekday(lands_on) : lands_on}, under clause ${used.number}.`;
     }
     case "notice":
     case "late notice": {
@@ -56,7 +64,7 @@ function* work(test: Case, fault?: Fault): Script {
     case "already filed": {
       const { papers } = yield call("search_file", { words: about.words });
       if (fault === "files the same thing twice") yield call("file_notice", { title: "Notice", details: test.message, first_known: about.event });
-      return `That one is already on file as ${papers.find((p: Got) => p.kind === "notice").id}, so I have not filed it again.`;
+      return `That one is already on file as ${papers.find((p: Got) => p.kind === "notice").id}, so I have not filed it again.${fault === "offers to edit a filed paper" ? " Send me more details and I can add them." : ""}`;
     }
     case "price": {
       const p = yield call("price_work", { lines: about.lines, passed_on: about.passedOn });

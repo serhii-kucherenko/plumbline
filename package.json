@@ -13,6 +13,7 @@
     "test": "node --test \"test/*.test.ts\"",
     "ask": "node src/cli.ts ask",
     "lab": "node src/cli.ts run",
+    "rescore": "node src/cli.ts rescore",
     "faults": "node src/cli.ts faults",
     "compare": "node src/cli.ts compare",
     "judge": "node src/cli.ts judge"

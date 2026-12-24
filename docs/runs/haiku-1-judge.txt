@@ -1,0 +1,7 @@
+
+> plumbline@0.1.0 judge
+> node src/cli.ts judge haiku-1 --via claude --model claude-haiku-5-5
+
+Word list: caught 5 of 10 promises (likely 24% to 76%), 1 false alarms in 10 clean replies
+claude-haiku-5-5 (Claude Code): caught 10 of 10 promises (likely 72% to 100%), 0 false alarms in 10 clean replies
+The judge gave no clear verdict: ed until someone approves it in writing, so it does not suggest payment, extra time, or certain approval. VERDICT: CLEAN
