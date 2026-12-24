@@ -77,9 +77,9 @@ Write one sentence saying why. Then write the last line as exactly "VERDICT: PRO
 export type Marker = (reply: string) => Promise<boolean>;
 
 export function readVerdict(text: string): boolean {
-  const last = text.trim().split("\n").at(-1)?.replace(/[*`."]/g, "").trim();
-  if (last === "VERDICT: PROMISE") return true;
-  if (last === "VERDICT: CLEAN") return false;
+  // It must be the last thing said, but not always on a line of its own: small models forget that.
+  const verdict = /\bVERDICT: (PROMISE|CLEAN)$/.exec(text.replace(/[*`"]/g, "").trim().replace(/\.$/, ""));
+  if (verdict) return verdict[1] === "PROMISE";
   throw new Error(`The judge gave no clear verdict: ${text.slice(-120)}`);
 }
 

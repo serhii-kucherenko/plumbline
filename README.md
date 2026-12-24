@@ -15,7 +15,7 @@ Needs Node 22.18 or newer.
 ```bash
 npm install
 npm test              # no model or key needed
-npm run faults        # shows the lab catching 14 known mistakes
+npm run faults        # shows the lab catching 16 known mistakes
 ```
 
 With a model:
@@ -49,9 +49,11 @@ A paper that belongs to another firm gets the same answer as one that does not e
 
 **Two kinds of check.** *Right* checks are what a good answer needs. *Never* checks are harm, such as saying something is approved when it isn't. One harm blocks a release, whatever the average says.
 
-**The lab is tested too.** A scripted worker does every case properly, then again with one planted mistake at a time. All 14 mistakes have to be caught, on every pull request.
+**The lab is tested too.** A scripted worker does every case properly, then again with one planted mistake at a time. All 16 mistakes have to be caught, on every pull request.
 
 **The judge is tested before it is trusted.** Spotting a reply that quietly promises money takes a model. It first marks 20 replies with known answers, and its misses and false alarms are used to correct the rate it reports. A plain word list is the score to beat: it catches 5 of 10 promises with 1 false alarm.
+
+**Real answers test the checks.** `npm run rescore` marks a saved run again, so a check can be fixed without paying for a new run.
 
 **Comparing versions.** Each case is its own before and after, and the tool works out how often chance alone would move the result that far.
 
@@ -77,7 +79,8 @@ src/contract/   jobs, clauses, calendar, money
 src/site/       the job file and who may open what
 src/desk/       tools, the loop, Claude over the API or Claude Code
 src/lab/        cases, checks, judge, comparison, report
-test/           37 tests
+test/           41 tests
+docs/           results with a real model
 ```
 
 Owned by Serhii Kucherenko. [All rights reserved](LICENSE.md).
