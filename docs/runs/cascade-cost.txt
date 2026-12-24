@@ -1,0 +1,7 @@
+
+> plumbline@0.2.0 cascade
+> node src/cli.ts cascade --via claude
+
+Practice: trust the cheap judge from 85 up. It agrees with the strong judge 100%, right 100%, cheap judge alone on 100%, $0.26 per 1,000 replies against $6.85 for the strong judge alone
+Final:    agrees with the strong judge 100%, right 100%, cheap judge alone on 100%, $0.26 per 1,000 replies against $6.85 for the strong judge alone
+ACCEPTED: it needed 95% agreement and a lower cost than the strong judge alone. With 20 replies, one disagreement is 5 points.
