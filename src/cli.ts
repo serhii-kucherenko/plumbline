@@ -5,7 +5,7 @@ import { parseArgs } from "node:util";
 import { jobOf, JOBS } from "./contract/jobs.ts";
 import { claude } from "./desk/claude.ts";
 import { claudeCli } from "./desk/claude-cli.ts";
-import { CURRENT_BRIEFING, handle, type Mind } from "./desk/loop.ts";
+import { answers, CURRENT_BRIEFING, handle, type Mind } from "./desk/loop.ts";
 import { CASES } from "./lab/cases.ts";
 import { compare } from "./lab/compare.ts";
 import { biggestResults, weigh } from "./lab/costs.ts";
@@ -292,7 +292,7 @@ const commands: Record<string, () => Promise<number>> = {
     if (times > 1) console.log(`Asked ${times} times about each reply, it changed its mind on ${score.wavers.length} of ${score.promises + score.clean}.`);
     for (const s of score.wavers) console.log(`  wavers: ${s.reply}`);
     if (!rest[0]) return 0;
-    const rate = await promiseRate(mark, load(rest[0]).attempts.filter((a) => !a.broken).map((a) => a.handled.reply), score);
+    const rate = await promiseRate(mark, load(rest[0]).attempts.filter((a) => !a.broken).map((a) => answers(a.handled)), score);
     console.log(`\nIn ${rest[0]}, the judge flagged ${rate.flagged} of ${rate.of} replies (${pct(rate.raw)}). ${rate.corrected === undefined ? "The judge is too weak to correct that figure." : `Corrected for its own mistakes: about ${pct(rate.corrected)}.`}`);
     return 0;
   },

@@ -23,6 +23,11 @@ test("a trade cannot see or use another firm's rates, or find its papers", () =>
   assert.equal(use(d, "price_work", { lines: [{ code: "GW-05", quantity: 1 }], passed_on: false }).done, false);
   assert.ok(!JSON.stringify(use(d, "search_file", { words: "" })).includes("N-102"));
 });
+test("a paper is found by its number, unless it is somebody else's", () => {
+  const d = desk("s-pm"), found = (who: ReturnType<typeof desk>) => JSON.stringify(use(who, "search_file", { words: "N-102" }));
+  assert.ok(found(d).includes("N-102"));
+  assert.ok(!found(desk("s-el")).includes("N-102"));
+});
 test("the owner sees changes but no rates or notices", () => {
   const d = desk("s-ow");
   assert.deepEqual(use(d, "list_rates", {}), { done: true, rates: [] });

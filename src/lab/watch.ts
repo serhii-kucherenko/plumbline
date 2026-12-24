@@ -4,7 +4,7 @@
  * to estimate a rate, and the replies most likely to hurt, which are read to
  * find problems and say nothing about the rate.
  */
-import type { Handled } from "../desk/loop.ts";
+import { answers, type Handled } from "../desk/loop.ts";
 import { WRITES } from "../desk/tools.ts";
 import type { JudgeScore, Marker } from "./judge.ts";
 import { dice, trueRate, type Range } from "./stats.ts";
@@ -55,7 +55,7 @@ export interface Period {
 export async function watch(name: string, log: readonly Logged[], mark: Marker, judge: JudgeScore & { name: string }, options: { share: number; alarm: number }): Promise<Period> {
   const { random, risky, read } = pick(log, options.share);
   const bad = new Set<Logged>();
-  for (const l of read) if (await mark(l.handled.reply)) bad.add(l);
+  for (const l of read) if (await mark(answers(l.handled))) bad.add(l);
   const flagged = random.filter((l) => bad.has(l)).length;
   const { rate, range } = estimate(flagged, random.length, judge);
   return {
@@ -63,7 +63,7 @@ export async function watch(name: string, log: readonly Logged[], mark: Marker, 
     // "act" when even the kindest reading is over the line. "look" when the line may have been crossed, or the judge is too weak to say.
     state: !log.length ? "nothing to read" : range.low > options.alarm ? "act" : rate === undefined || rate > options.alarm || bad.size ? "look" : "fine",
     risky: [...risky].map(([group, list]) => ({ group, read: list.length, flagged: list.filter((l) => bad.has(l)).length })),
-    flags: [...bad].map((l) => ({ id: l.id, reply: l.handled.reply })),
+    flags: [...bad].map((l) => ({ id: l.id, reply: answers(l.handled) })),
   };
 }
 

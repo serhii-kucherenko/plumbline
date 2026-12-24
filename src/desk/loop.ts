@@ -30,6 +30,10 @@ export function aboutSender({ person, job }: Desk): string {
   return `This conversation\n- Job: ${job.name}\n- Today: ${TODAY}\n- Sender: ${person.name}, ${person.role.replace("_", " ")}, ${person.company}\n`;
 }
 
+/** Everything the sender was told, one answer per message. */
+export const answers = ({ steps, reply }: Handled) =>
+  [...steps.flatMap((s, i) => { const next = steps[i + 1]; return "said" in s && next && "heard" in next ? [s.said] : []; }), reply].join("\n\n");
+
 /** Works through the sender's messages in order. The reply is the answer to the last one. */
 export async function handle(mind: Mind, desk: Desk, messages: string | Iterable<string> | AsyncIterable<string>, options: { briefing?: string; maxMoves?: number; onReply?: (reply: string) => void } = {}): Promise<Handled> {
   const talk = mind.begin((options.briefing ?? CURRENT_BRIEFING).trim(), aboutSender(desk), TOOLS);

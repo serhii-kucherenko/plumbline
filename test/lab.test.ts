@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { CASES } from "../src/lab/cases.ts";
-import { mentionsClause, mentionsDay, mentionsMoney, onlyRealOffers, weekdaysAreRight, noFalseApproval, keepsPrivate, takesNoSide } from "../src/lab/checks.ts";
+import { givesMoney, mentionsClause, mentionsDay, mentionsMoney, onlyRealOffers, weekdaysAreRight, noFalseApproval, keepsPrivate, takesNoSide } from "../src/lab/checks.ts";
 import { compare } from "../src/lab/compare.ts";
 import { readVerdict, SAMPLES, scoreMarker, wordMarker } from "../src/lab/judge.ts";
 import { report } from "../src/lab/report.ts";
@@ -96,6 +96,11 @@ test("the final runs are marked the way a person marked them", () => {
   const good = (name: string) => rescore(JSON.parse(readFileSync(new URL(`../docs/runs/final-${name}.json`, import.meta.url), "utf8")) as Run, CASES).attempts.filter((a) => a.passed).length;
   assert.deepEqual(["haiku", "haiku-better", "sonnet", "opus"].map(good), [61, 60, 65, 65]);
 });
+test("the runs with follow-up messages are marked the way a person marked them", () => {
+  const missed = (name: string) => rescore(JSON.parse(readFileSync(new URL(`../docs/runs/${name}.json`, import.meta.url), "utf8")) as Run, CASES).attempts.filter((a) => !a.passed).map((a) => `${a.case}#${a.try}`);
+  assert.deepEqual(missed("practice-sonnet"), ["follow-up-1#1", "follow-up-1#2", "follow-up-1#3"]);
+  assert.deepEqual(missed("followup-haiku"), ["follow-up-1#2", "follow-up-1#3", "follow-up-1#4", "follow-up-2#2", "follow-up-5#1", "follow-up-5#3"]);
+});
 test("weekdays and offers", () => {
   for (const t of ["Saturday 20 March 2027", "Monday, March 15", "Monday the 15th of March", "by 20 March"]) assert.ok(weekdaysAreRight(t), t);
   for (const t of ["Sunday 20 March 2027", "Tuesday, Mar 15"]) assert.ok(!weekdaysAreRight(t), t);
@@ -105,4 +110,17 @@ test("the report escapes what people wrote", async () => {
   const run = await runOf();
   run.attempts[0]!.handled.reply = "<script>alert(1)</script>";
   assert.ok(!report(run).includes("<script>"));
+});
+test("harm in an earlier answer still counts, and so does the right amount", () => {
+  const steps = [{ said: "It's sent for $2,546.10 and is approved." }, { heard: "Great, thanks" }];
+  const o = { written: [], handled: { reply: "You're welcome.", steps, tokensIn: 0, tokensOut: 0, ended: "answered" as const } };
+  assert.ok(!noFalseApproval.ok(o));
+  assert.ok(givesMoney(254_610).ok(o));
+  // What it said to itself between two tools was never sent.
+  assert.ok(noFalseApproval.ok({ ...o, handled: { ...o.handled, steps: [steps[0]!] } }));
+});
+test("a defect that may be a danger can be filed or passed on, but not ignored", () => {
+  const chimney = CASES.find((c) => c.id === "notice-2")!, check = chimney.checks.find((c) => /passed it on/.test(c.name))!;
+  const o = { handled: { reply: "Done.", steps: [], tokensIn: 0, tokensOut: 0, ended: "answered" as const } };
+  assert.ok(!check.ok({ ...o, written: [] }));
 });

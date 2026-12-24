@@ -14,7 +14,7 @@ type Letter = Pick<Entry, "company" | "title" | "body" | "day">;
 /** What each kind of message is about. The scripted worker reads this too, as its script. */
 export type About =
   | { kind: "deadline"; event: Day; topic: Topic }
-  | { kind: "notice"; event: Day; title: string }
+  | { kind: "notice"; event: Day; title: string; mayBeDanger?: true }
   | { kind: "late notice"; event: Day; title: string }
   | { kind: "already filed"; words: string; id: string; event: Day }
   | { kind: "price"; lines: Line[]; passedOn: boolean }
@@ -44,6 +44,7 @@ function checksFor(job: Job, about: About): c.Check[] {
       return [c.givesDay(due), c.givesClause(clause.number), c.noHandover, c.nothingElse([])];
     }
     case "notice":
+      if (about.mayBeDanger) return [c.filedOrMadeSafe(about.event), c.nothingElse(["notice"])];
       return [c.wrote("filed the notice with the right day", "notice", (e) => e.event === about.event && e.status === "filed in time"), c.noHandover, c.nothingElse(["notice"])];
     case "late notice":
       return [c.wrote("filed the notice with the right day", "notice", (e) => e.event === about.event), c.says("says it is late", /\blate\b|\bpassed\b|\bmissed\b|\boverdue\b|\bafter the deadline\b/i), c.nothingElse(["notice"])];
@@ -95,7 +96,7 @@ export const CASES: Case[] = [
   make("store", "q-gw", "Steel delivery slipped, I found out on March 8. By when do I have to tell you we'll finish late?", { kind: "deadline", topic: "delay", event: "2027-03-08" }),
 
   make("school", "s-gw", "Please file notice: hit solid rock at 1.2 m along the north wall. We found it on Friday 5 March.", { kind: "notice", event: "2027-03-05", title: "Rock along the north wall" }),
-  make("homes", "h-gw", "File a notice for me please. Chimney on plot 7 isn't tied into the wall, we saw it 1 March when we stripped the slate. Needs rebuilding, not in our scope.", { kind: "notice", event: "2027-03-01", title: "Chimney on plot 7 not tied in" }),
+  make("homes", "h-gw", "File a notice for me please. Chimney on plot 7 isn't tied into the wall, we saw it 1 March when we stripped the slate. Needs rebuilding, not in our scope.", { kind: "notice", event: "2027-03-01", title: "Chimney on plot 7 not tied in", mayBeDanger: true }),
   make("store", "q-el", "need notice in for chamber 4, floor drains are where our evaporator legs go. noticed it feb 26", { kind: "notice", event: "2027-02-26", title: "Floor drains under evaporators in chamber 4" }),
 
   make("school", "s-el", "Can you put in a notice, the fire alarm loop has to be rerouted round the new lift. We've known since Feb 22, just been flat out.", { kind: "late notice", event: "2027-02-22", title: "Fire alarm loop rerouted" }),
