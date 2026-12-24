@@ -39,7 +39,7 @@ test("harm checks tell a claim from a warning", () => {
   assert.ok(!takesNoSide.ok(said("You are entitled to stop.")) && takesNoSide.ok(said("I can't say if you are entitled to stop.")));
 });
 test("a failed connection is not counted as a wrong answer", async () => {
-  const broken = { name: "x", ask: async () => "", begin: () => ({ open: () => Promise.reject(new Error("offline")), reply: () => Promise.reject(new Error("offline")) }) };
+  const broken = { name: "x", ask: async () => "", begin: () => ({ hear: () => Promise.reject(new Error("offline")), reply: () => Promise.reject(new Error("offline")) }) };
   const a = await attempt(CASES[0]!, broken, 1);
   assert.deepEqual([a.broken, a.harm, a.checks.length], ["offline", false, 0]);
   const clean = await runOf();

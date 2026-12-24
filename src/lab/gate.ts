@@ -45,6 +45,7 @@ export function setBar(run: Run): Bar {
 export interface Ruling { ship: boolean; slipped: Tally[]; harmed: Tally[]; learning: (Tally & { was: number })[]; ready: string[]; unknown: string[]; absent: string[] }
 
 export function gate(run: Run, bar: Bar): Ruling {
+  if (run.mind !== bar.mind) throw new Error(`The bar was set with ${bar.mind}, and this run used ${run.mind}. Set a bar for this model first`);
   const rows = tally(run);
   // A held case that never finished is not a pass.
   enough(rows, 1);

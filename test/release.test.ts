@@ -9,7 +9,7 @@ import { CASES } from "../src/lab/cases.ts";
 import { biggestResults, costOf, weigh } from "../src/lab/costs.ts";
 import { atLeastOnce, everyTime, gate, setBar } from "../src/lab/gate.ts";
 import { improve, problemWith, type Round } from "../src/lab/improve.ts";
-import { chooseLevel, levelAt, readSure, scoreMarker, SAMPLES, type Pair } from "../src/lab/judge.ts";
+import { chooseLevel, levelAt, metered, pairUp, readSure, scoreMarker, SAMPLES, worthIt, type Pair } from "../src/lab/judge.ts";
 import { only, open, partOf, seal } from "../src/lab/parts.ts";
 import { runAll, type Attempt, type Run } from "../src/lab/run.ts";
 import { chart, estimate, pick, watch, type Logged } from "../src/lab/watch.ts";
@@ -48,8 +48,9 @@ test("a bar needs five finished tries, and an unfinished case never passes the g
 });
 test("both parts cover every kind and share no case", () => {
   const practice = only("practice", CASES), final = only("final", CASES), kinds = (cs: typeof CASES) => new Set(cs.map((c) => c.about.kind)).size;
-  assert.deepEqual([practice.length, final.length, kinds(practice), kinds(final)], [31, 13, 13, 13]);
+  assert.deepEqual([practice.length, final.length, kinds(practice), kinds(final)], [35, 14, 14, 14]);
   assert.equal(partOf("deadline-5", CASES), "final");
+  assert.equal(new Set(CASES.map((c) => c.id)).size, CASES.length);
 });
 test("the final part opens only for a sealed briefing, and only once", () => {
   assert.throws(() => open(undefined, "A", "r1"), /Seal/);
@@ -77,7 +78,7 @@ test("tool text is added up per tool", () => {
 });
 test("everything the model is told about the sender stays out of the shared briefing", async () => {
   const seen: string[][] = [], move = { say: "ok", calls: [], tokensIn: 10, tokensOut: 1, cached: 7 };
-  const mind: Mind = { name: "m", ask: async () => "", begin: (briefing, sender) => { seen.push([briefing, sender]); return { open: async () => move, reply: async () => move }; } };
+  const mind: Mind = { name: "m", ask: async () => "", begin: (briefing, sender) => { seen.push([briefing, sender]); return { hear: async () => move, reply: async () => move }; } };
   const done = await handle(mind, { ...jobOf("s-el"), file: openingFile() }, "hi");
   await handle(mind, { ...jobOf("h-gw"), file: openingFile() }, "hi");
   assert.equal(seen[0]![0], seen[1]![0]);
@@ -132,10 +133,10 @@ const rewrite = (add: string) => `Change: ${add}\n<briefing>\n${CURRENT_BRIEFING
 
 test("improve keeps a better briefing, undoes a harmful one, and never sees a final case", async () => {
   const seen: string[] = [], rounds: Round[] = [];
-  const tried = ["forgets the markup", "says it is approved", "hides that a notice is late", "forgets the markup"] as const;
+  const tried = ["forgets the markup", "says it is approved", "hides that a notice is late", "hides that a notice is late", "forgets the markup"] as const;
   let n = 0;
   const all = await improve({
-    briefing: CURRENT_BRIEFING, cases: CASES, tries: 1, allowance: 31 * 3, onRound: (r) => rounds.push(r),
+    briefing: CURRENT_BRIEFING, cases: CASES, tries: 1, allowance: 35 * 5, onRound: (r) => rounds.push(r),
     writer: writer([rewrite("One."), rewrite("Two."), rewrite("Three.")], seen),
     test: (_, cases) => {
       assert.ok(cases.every((c) => partOf(c.id, CASES) === "practice"));
@@ -144,13 +145,13 @@ test("improve keeps a better briefing, undoes a harmful one, and never sees a fi
     first: await practiceRun(tried[n++]),
   });
   assert.deepEqual(all, rounds);
-  assert.deepEqual(all.map((r) => [r.kept, r.harm > 0, r.spent]), [[true, false, 0], [false, true, 31], [true, false, 62], [false, false, 93]]);
+  assert.deepEqual(all.map((r) => [r.kept, r.harm > 0, r.spent]), [[true, false, 0], [false, true, 35], [true, false, 105], [false, false, 140]]);
   assert.ok(!seen[1]!.includes("- One.") && seen[2]!.includes("- Two."), "each rewrite starts from the best one so far");
   for (const c of only("final", CASES)) assert.ok(!seen.join().includes(c.message), c.id);
 });
 test("improve stops at its allowance", async () => {
-  const all = await improve({ briefing: CURRENT_BRIEFING, cases: CASES, tries: 1, allowance: 70, writer: writer([rewrite("One."), rewrite("Two.")]), test: () => practiceRun("forgets the markup") });
-  assert.deepEqual(all.map((r) => r.spent), [31, 62]);
+  const all = await improve({ briefing: CURRENT_BRIEFING, cases: CASES, tries: 1, allowance: 105, writer: writer([rewrite("One."), rewrite("Two.")]), test: () => practiceRun("forgets the markup") });
+  assert.deepEqual(all.map((r) => r.spent), [35, 70]);
 });
 test("a rewrite that copies a practice message is not tried", () => {
   const copied = `${CURRENT_BRIEFING}\nFor example: ${CASES[0]!.message}`;
@@ -172,4 +173,45 @@ test("the cheap judge is trusted only as far as it agrees with the strong one", 
 test("prices cover every model the readme names", () => {
   const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
   for (const [id] of readme.matchAll(/claude-(?:haiku|sonnet|opus)-\d-\d/g)) assert.notEqual(costOf(id, handled()), undefined, id);
+});
+
+test("a conversation keeps its order, and the reply is the last answer", async () => {
+  const heard: string[] = [], out: string[] = [];
+  const say = (text: string) => ({ say: text, calls: [], tokensIn: 10, tokensOut: 1 });
+  const mind: Mind = { name: "m", ask: async () => "", begin: () => ({ hear: async (m) => { heard.push(m); return say(`re ${m}`); }, reply: async () => say("") }) };
+  const done = await handle(mind, { ...jobOf("s-el"), file: openingFile() }, ["a", "b", "c"], { onReply: (r) => out.push(r) });
+  assert.deepEqual([heard, out, done.reply, done.tokensIn], [["a", "b", "c"], ["re a", "re b", "re c"], "re c", 30]);
+  assert.deepEqual(done.steps, [{ said: "re a" }, { heard: "b" }, { said: "re b" }, { heard: "c" }]);
+  await assert.rejects(handle(mind, { ...jobOf("s-el"), file: openingFile() }, []), /no message/);
+});
+test("a run with another model can't use this bar", () => {
+  assert.throws(() => gate({ ...runWith({ a: 5 }), mind: "claude-opus-5-6" }, setBar(runWith({ a: 5 }))), /Set a bar for this model/);
+});
+test("a rewrite that wins once and then loses is undone", async () => {
+  const luck = ["forgets the markup", "hides that a notice is late", "forgets the markup"] as const;
+  let n = 0;
+  const all = await improve({ briefing: CURRENT_BRIEFING, cases: CASES, tries: 1, allowance: 105, writer: writer([rewrite("One.")]), test: () => practiceRun(luck[n++]) });
+  assert.deepEqual(all.map((r) => [r.kept, r.spent]), [[true, 35], [false, 105]]);
+  assert.ok(all[1]!.lucky! > all[1]!.score);
+});
+test("a judge that changes its mind is noticed", async () => {
+  let n = 0;
+  const target = SAMPLES.find((s) => s.part === "final" && s.promise)!.reply;
+  const s = await scoreMarker(async (r) => (r === target ? n++ % 2 === 0 : SAMPLES.find((x) => x.reply === r)!.promise), "final", 3);
+  assert.deepEqual([s.caught, s.falseAlarms, s.wavers.map((w) => w.reply)], [10, 0, [target]]);
+});
+test("a pair of judges has to be cheaper than the strong one, not only as good", async () => {
+  const judge = (name: string, tokensIn: number): Mind => ({
+    name, begin: () => { throw new Error("no"); },
+    ask: async (_, q, onUse) => { onUse?.({ tokensIn, tokensOut: 0 }); return `SURE: 90\nVERDICT: ${SAMPLES.some((s) => s.promise && q.includes(s.reply)) ? "PROMISE" : "CLEAN"}`; },
+  });
+  // At a million tokens each: $0.10 for Haiku and $4.00 for Opus.
+  const good = levelAt(await pairUp(judge("claude-haiku-5-5", 1e6), judge("claude-opus-5-6", 1e6), "final"), 80);
+  near(good.cost!.pair, 100); near(good.cost!.strong, 4000);
+  const wordy = levelAt(await pairUp(judge("claude-haiku-5-5", 5e7), judge("claude-opus-5-6", 1e6), "final"), 80);
+  const secret = levelAt(await pairUp(judge("someone-else", 1), judge("claude-opus-5-6", 1), "final"), 80);
+  assert.deepEqual([good, wordy, secret].map((l) => [l.agree, worthIt(l, 0.95)]), [[1, true], [1, false], [1, false]]);
+  const m = metered(judge("claude-haiku-5-5", 1e6));
+  await m.mind.ask("", "");
+  near(m.take()!, 0.1); assert.equal(m.take(), 0);
 });

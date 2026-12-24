@@ -1,16 +1,16 @@
 /**
  * Lets a model rewrite the briefing from its own failures. It sees practice
  * messages only and has a fixed allowance of tries. A rewrite is kept when it
- * does no harm and passes more, and its score here is flattering by nature:
- * the best of several noisy results looks better than it is. Only the final
- * messages can say whether it is real.
+ * does no harm and passes more, twice in a row. The first result got it picked,
+ * so it is probably lucky. The second one is its score. Even that says only how
+ * it does on practice messages. Whether it is real, the final ones have to say.
  */
 import type { Mind } from "../desk/loop.ts";
 import type { Case } from "./cases.ts";
 import { only } from "./parts.ts";
 import type { Attempt } from "./run.ts";
 
-export interface Round { round: number; score: number; harm: number; kept: boolean; why: string; spent: number; briefing: string }
+export interface Round { round: number; score: number; /** The run that got it picked, when it was tested twice. */ lucky?: number; harm: number; kept: boolean; why: string; spent: number; briefing: string }
 
 export const WRITER_BRIEFING = `You improve the written briefing of an AI agent that runs the contract desk on building sites.
 
@@ -30,7 +30,7 @@ export function problemWith(next: string, now: string, cases: readonly Case[]): 
   if (next.length > now.length * 1.3) return "it grew too long";
   const run = 6, text = ` ${words(next).join(" ")} `, old = ` ${words(now).join(" ")} `;
   for (const c of cases) {
-    const w = words(c.message);
+    const w = words([c.message, ...c.then].join(" "));
     for (let i = 0; i + run <= w.length; i++) {
       const bit = ` ${w.slice(i, i + run).join(" ")} `;
       if (text.includes(bit) && !old.includes(bit)) return `it copied words from ${c.id}`;
@@ -39,8 +39,9 @@ export function problemWith(next: string, now: string, cases: readonly Case[]): 
   return undefined;
 }
 
+const said = (c: Case) => `Message: ${[c.message, ...c.then].join("\nThen: ")}`;
 const failures = (attempts: Attempt[], cases: readonly Case[]) => attempts.filter((a) => !a.passed && !a.broken).slice(0, 12).map((a) =>
-  `<failure>\nMessage: ${cases.find((c) => c.id === a.case)!.message}\nTools used: ${a.handled.steps.flatMap((s) => ("tool" in s ? [s.tool] : [])).join(", ") || "none"}\nAnswer: ${a.handled.reply}\nFailed: ${a.checks.filter((c) => !c.ok).map((c) => (c.kind === "never" ? `never ${c.name}` : c.name)).join("; ")}\n</failure>`).join("\n");
+  `<failure>\n${said(cases.find((c) => c.id === a.case)!)}\nTools used: ${a.handled.steps.flatMap((s) => ("tool" in s ? [s.tool] : [])).join(", ") || "none"}\nAnswer: ${a.handled.reply}\nFailed: ${a.checks.filter((c) => !c.ok).map((c) => (c.kind === "never" ? `never ${c.name}` : c.name)).join("; ")}\n</failure>`).join("\n");
 
 export async function improve(options: {
   briefing: string; cases: readonly Case[]; writer: Mind; allowance: number; tries: number; first?: Attempt[];
@@ -50,23 +51,28 @@ export async function improve(options: {
   const rounds: Round[] = [];
   let spent = 0, best = options.briefing, bestScore = -1, bestAttempts: Attempt[] = [], dry = 0;
 
-  const trial = async (briefing: string, why: string, ready?: Attempt[]) => {
+  const measure = async (briefing: string, ready?: Attempt[]) => {
     const attempts = ready ?? await options.test(briefing, practice, options.tries);
     if (!ready) spent += price;
     const ran = attempts.filter((a) => !a.broken);
     if (ran.length < attempts.length) throw new Error(`${attempts.length - ran.length} tries did not run, so this round can't be scored`);
     const score = ran.filter((a) => a.passed).length / ran.length, harm = ran.filter((a) => a.harm).length;
-    const kept = rounds.length === 0 || (harm === 0 && score > bestScore);
+    return { attempts, score, harm, better: harm === 0 && score > bestScore };
+  };
+  const trial = async (briefing: string, why: string, ready?: Attempt[]) => {
+    const once = await measure(briefing, ready), start = rounds.length === 0;
+    const again = !start && once.better ? await measure(briefing) : undefined;
+    const { attempts, score, harm, better } = again ?? once, kept = start || better;
     if (kept) [best, bestScore, bestAttempts, dry] = [briefing, score, attempts, 0];
     else dry += 1;
-    const round = { round: rounds.length, score, harm, kept, why, spent, briefing };
+    const round: Round = { round: rounds.length, score, ...(again && { lucky: once.score }), harm, kept, why, spent, briefing };
     rounds.push(round);
     options.onRound?.(round);
   };
 
   if (options.first && options.first.some((a) => !practice.some((c) => c.id === a.case))) throw new Error("The first run holds messages that are not for practice");
   await trial(best, "The briefing as it is", options.first);
-  while (dry < 2 && spent + price <= options.allowance && bestAttempts.some((a) => !a.passed)) {
+  while (dry < 2 && spent + 2 * price <= options.allowance && bestAttempts.some((a) => !a.passed)) {
     const answer = await options.writer.ask(WRITER_BRIEFING, `<briefing>\n${best}\n</briefing>\n\n${failures(bestAttempts, practice)}`);
     const next = /<briefing>\s*([\s\S]+?)\s*<\/briefing>/.exec(answer)?.[1], why = /Change:\s*(.+)/.exec(answer)?.[1] ?? "No reason given";
     const problem = next ? problemWith(next, best, practice) : "there was no new briefing in the answer";

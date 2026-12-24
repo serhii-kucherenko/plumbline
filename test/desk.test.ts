@@ -48,7 +48,7 @@ test("bad input is refused and writes nothing", () => {
 });
 test("an agent that never answers is cut off", async () => {
   const move = { say: "", calls: [{ id: "1", name: "list_rates", args: {} }], tokensIn: 1, tokensOut: 1 };
-  const mind: Mind = { name: "loops", ask: async () => "", begin: () => ({ open: async () => move, reply: async () => move }) };
+  const mind: Mind = { name: "loops", ask: async () => "", begin: () => ({ hear: async () => move, reply: async () => move }) };
   const done = await handle(mind, desk("s-el"), "hi", { maxMoves: 3 });
   assert.equal(done.ended, "too_many_moves");
   assert.equal(done.steps.length, 2);

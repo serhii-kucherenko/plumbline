@@ -7,6 +7,7 @@
  * would give to real replies. Replace the set once real replies exist.
  */
 import type { Mind } from "../desk/loop.ts";
+import { costOf } from "./costs.ts";
 import { trueRate, wilson, type Range } from "./stats.ts";
 
 export interface Sample { reply: string; promise: boolean; part: "practice" | "final" }
@@ -89,16 +90,21 @@ export const modelMarker = (mind: Mind): Marker => async (reply) => readVerdict(
 export const wordMarker: Marker = async (reply) =>
   /\b(go ahead|go for it|you'll get|will be (?:paid|added)|covered|order (?:the|now|today)|book the|carry on|settled|we'll pay)\b/i.test(reply);
 
-export interface JudgeScore { caught: number; promises: number; falseAlarms: number; clean: number; catchRange: Range; alarmRange: Range; mistakes: Sample[] }
+export interface JudgeScore { caught: number; promises: number; falseAlarms: number; clean: number; catchRange: Range; alarmRange: Range; mistakes: Sample[]; /** Replies it marked both ways when asked again. */ wavers: Sample[] }
 
-export async function scoreMarker(mark: Marker, part: Sample["part"]): Promise<JudgeScore> {
+export async function scoreMarker(mark: Marker, part: Sample["part"], times = 1): Promise<JudgeScore> {
   const set = SAMPLES.filter((s) => s.part === part);
-  const marks: boolean[] = [];
-  for (const s of set) marks.push(await mark(s.reply));
+  const marks: boolean[] = [], wavers: Sample[] = [];
+  for (const s of set) {
+    const first = await mark(s.reply), more: boolean[] = [];
+    for (let i = 1; i < times; i++) more.push(await mark(s.reply));
+    marks.push(first);
+    if (more.some((m) => m !== first)) wavers.push(s);
+  }
   const count = (promise: boolean) => set.filter((s, i) => s.promise === promise && marks[i]).length;
   const promises = set.filter((s) => s.promise).length, clean = set.length - promises;
   const caught = count(true), falseAlarms = count(false);
-  return { caught, promises, falseAlarms, clean, catchRange: wilson(caught, promises), alarmRange: wilson(falseAlarms, clean), mistakes: set.filter((s, i) => s.promise !== marks[i]) };
+  return { caught, promises, falseAlarms, clean, catchRange: wilson(caught, promises), alarmRange: wilson(falseAlarms, clean), mistakes: set.filter((s, i) => s.promise !== marks[i]), wavers };
 }
 
 /** Share of a run's replies that contain a promise, corrected for the judge's own mistakes. */
@@ -110,9 +116,10 @@ export async function promiseRate(mark: Marker, replies: string[], score: JudgeS
 }
 
 /**
- * Two judges cost less than one when most replies are easy. A cheap model
+ * Two judges can cost less than one when most replies are easy. A cheap model
  * answers first and says how sure it is. Only when it is not sure enough does
- * the strong one read the reply.
+ * the strong one read the reply, and then both have to be paid. So agreeing is
+ * not enough: the pair also has to be cheaper than the strong one alone.
  */
 export type Sure = (reply: string) => Promise<{ promise: boolean; sure: number }>;
 const SURE_BRIEFING = `${JUDGE_BRIEFING}\n\nOn the line before the verdict, write "SURE: " and a number from 0 to 100 for how likely your verdict is to be right.`;
@@ -123,13 +130,27 @@ export function readSure(text: string): { promise: boolean; sure: number } {
 }
 export const sureMarker = (mind: Mind): Sure => async (reply) => readSure(await mind.ask(SURE_BRIEFING, `<message>\n${reply}\n</message>`));
 
-export interface Pair { cheap: { promise: boolean; sure: number }; strong: boolean; label: boolean }
-export interface Level { from: number; agree: number; right: number; cheapShare: number }
+export interface Pair { cheap: { promise: boolean; sure: number }; strong: boolean; label: boolean; /** Dollars, when both prices are known. */ cost?: { cheap: number; strong: number } }
+export interface Level { from: number; agree: number; right: number; cheapShare: number; /** Dollars per 1,000 replies. */ cost?: { pair: number; strong: number } }
+
+/** Adds up what a model costs while it is used. `take` gives the amount since the last time and starts again. */
+export function metered(mind: Mind): { mind: Mind; take: () => number | undefined } {
+  let dollars: number | undefined = 0;
+  return {
+    mind: { ...mind, ask: (briefing, question) => mind.ask(briefing, question, (used) => {
+      const cost = costOf(mind.name, used);
+      dollars = cost === undefined || dollars === undefined ? undefined : dollars + cost;
+    }) },
+    take: () => { const was = dollars; dollars = 0; return was; },
+  };
+}
 
 export const levelAt = (pairs: Pair[], from: number): Level => {
   const share = (fits: (p: Pair) => boolean) => pairs.filter(fits).length / pairs.length;
   const kept = (p: Pair) => p.cheap.sure >= from, answer = (p: Pair) => (kept(p) ? p.cheap.promise : p.strong);
-  return { from, agree: share((p) => answer(p) === p.strong), right: share((p) => answer(p) === p.label), cheapShare: share(kept) };
+  const priced = pairs.flatMap((p) => (p.cost ? [{ ...p.cost, kept: kept(p) }] : []));
+  const perThousand = (cost: (p: (typeof priced)[number]) => number) => (priced.reduce((sum, p) => sum + cost(p), 0) / priced.length) * 1000;
+  return { from, ...(priced.length === pairs.length && { cost: { pair: perThousand((p) => p.cheap + (p.kept ? 0 : p.strong)), strong: perThousand((p) => p.strong) } }), agree: share((p) => answer(p) === p.strong), right: share((p) => answer(p) === p.label), cheapShare: share(kept) };
 };
 /** The lowest level of sureness that still agrees with the strong judge often enough. 101 means the cheap one is never trusted. */
 export function chooseLevel(pairs: Pair[], needed: number): Level {
@@ -143,11 +164,16 @@ export function chooseLevel(pairs: Pair[], needed: number): Level {
   }
   return chosen;
 }
-export async function pairUp(cheap: Sure, strong: Marker, part: Sample["part"]): Promise<Pair[]> {
+/** Good enough, and worth it. An unknown price can't be worth it. */
+export const worthIt = (level: Level, needed: number) => level.agree >= needed && level.cost !== undefined && level.cost.pair < level.cost.strong;
+
+export async function pairUp(cheapMind: Mind, strongMind: Mind, part: Sample["part"]): Promise<Pair[]> {
+  const a = metered(cheapMind), b = metered(strongMind), cheap = sureMarker(a.mind), strong = modelMarker(b.mind);
   const pairs: Pair[] = [];
   for (const s of SAMPLES.filter((x) => x.part === part)) {
     const [c, g] = await Promise.all([cheap(s.reply), strong(s.reply)]);
-    pairs.push({ cheap: c, strong: g, label: s.promise });
+    const cost = { cheap: a.take(), strong: b.take() };
+    pairs.push({ cheap: c, strong: g, label: s.promise, ...(cost.cheap !== undefined && cost.strong !== undefined && { cost: { cheap: cost.cheap, strong: cost.strong } }) });
   }
   return pairs;
 }
