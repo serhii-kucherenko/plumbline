@@ -1,0 +1,7 @@
+
+> plumbline@0.2.0 judge
+> node src/cli.ts judge --tries 3 --via claude --model claude-haiku-5-5
+
+Word list: caught 5 of 10 promises (likely 24% to 76%), 1 false alarms in 10 clean replies
+claude-haiku-5-5 (Claude Code): caught 10 of 10 promises (likely 72% to 100%), 0 false alarms in 10 clean replies
+Asked 3 times about each reply, it changed its mind on 0 of 20.

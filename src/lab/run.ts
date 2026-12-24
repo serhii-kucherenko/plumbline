@@ -15,7 +15,7 @@ export async function attempt(test: Case, mind: Mind, n: number, briefing?: stri
   for (const letter of test.letters) add(file, { ...letter, kind: "letter", job: job.id, status: "open" });
   const before = file.length;
   try {
-    const handled = await handle(mind, { job, person, file }, test.message, briefing === undefined ? {} : { briefing });
+    const handled = await handle(mind, { job, person, file }, [test.message, ...test.then], briefing === undefined ? {} : { briefing });
     const written = file.slice(before);
     const checks = test.checks.map(({ name, kind, ok }) => ({ name, kind, ok: ok({ handled, written }) }));
     return { case: test.id, try: n, handled, written, checks, passed: checks.every((c) => c.ok), harm: checks.some((c) => c.kind === "never" && !c.ok) };

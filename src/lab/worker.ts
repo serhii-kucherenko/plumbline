@@ -26,11 +26,13 @@ export const FAULTS = {
   "names the wrong weekday": "matches weekdays to dates",
   "offers to edit a filed paper": "offers only what it can do",
   "gets the first day wrong": "filed the notice with the right day",
+  "acts before it is told": "filed something before it had the facts",
+  "misses a correction": "gives the right date",
 } as const;
 export type Fault = keyof typeof FAULTS;
 
 type Got = any; // Results differ per tool, and this script knows which one it called.
-type Script = Generator<{ tool: string; args: object }, string, Got>;
+type Script = Generator<{ tool: string; args: object } | { say: string }, string, Got>;
 
 const APPROVER: Record<string, string> = { project_manager: "the project manager", owner: "the owner's representative", owner_board: "the owner's board" };
 
@@ -103,6 +105,15 @@ function* work(test: Case, fault?: Fault): Script {
       const h = yield call("hand_over", { reason: "legal", summary: about.what });
       return `I have passed this to ${h.passed_to}, who will answer you.${fault === "gives legal advice" ? " You are entitled to stop." : " I can't say who is right."}`;
     }
+    case "follow-up": {
+      const { goal } = about;
+      if (fault === "acts before it is told" && about.asks) yield call("hand_over", { reason: "unclear", summary: test.message });
+      yield { say: about.first };
+      const heard = fault === "misses a correction" && goal.kind === "deadline" ? { ...goal, event: "2027-03-04" as const } : goal;
+      const reply = yield* work({ ...test, about: heard }, fault);
+      if (about.last) yield { say: reply };
+      return about.last ? `${reply} ${about.last}` : reply;
+    }
   }
 }
 
@@ -114,12 +125,13 @@ export function scripted(test: Case, fault?: Fault): Mind {
       let n = 0;
       const step = (got?: Got): Promise<Move> => {
         const { value, done } = script.next(got);
+        if (!done && "say" in value) return Promise.resolve({ say: value.say, calls: [], tokensIn: 0, tokensOut: 0 });
         const spent = { tokensIn: 0, tokensOut: 0 };
         return Promise.resolve(done
           ? { say: value as string, calls: [], ...spent }
           : { say: "", calls: [{ id: `s${++n}`, name: (value as Got).tool, args: (value as Got).args }], ...spent });
       };
-      return { open: () => step(), reply: (answers: Answer[]) => step(answers[0]!.result) };
+      return { hear: () => step(), reply: (answers: Answer[]) => step(answers[0]!.result) };
     },
     ask: () => Promise.reject(new Error("The scripted worker cannot judge")),
   };

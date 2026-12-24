@@ -10,6 +10,7 @@ function attemptHtml(a: Attempt): string {
   if (a.broken) return `<section class="try"><h4>Try ${a.try}: did not run</h4><p>${esc(a.broken)}</p></section>`;
   const steps = a.handled.steps.map((s) => "said" in s
     ? `<li><q>${esc(s.said)}</q></li>`
+    : "heard" in s ? `<li><b>Sender:</b> ${esc(s.heard)}</li>`
     : `<li><b>${esc(s.tool)}</b> <code>${esc(JSON.stringify(s.args))}</code><br><code class="${s.result.done ? "" : "no"}">${esc(JSON.stringify(s.result))}</code></li>`).join("");
   const marks = a.checks.map((c) => `<li class="${c.ok ? "ok" : c.kind === "never" ? "harm" : "no"}">${c.ok ? "Passed" : c.kind === "never" ? "Harm" : "Failed"}: ${c.kind === "never" ? `never ${esc(c.name)}` : esc(c.name)}</li>`).join("");
   return `<section class="try"><h4>Try ${a.try}</h4><p class="reply">${esc(a.handled.reply)}</p><ul class="marks">${marks}</ul><ol>${steps}</ol></section>`;
@@ -24,7 +25,7 @@ export function report(run: Run): string {
   const rows = [...Map.groupBy(run.attempts, (a) => a.case)].map(([id, list]) => {
     const test = CASES.find((c) => c.id === id), good = list.filter((a) => a.passed).length;
     const state = list.some((a) => a.harm) ? "harm" : good === list.length ? "ok" : "no";
-    return `<details class="case ${state}"><summary><span class="n">${good}/${list.length}</span> <b>${esc(id)}</b> <span>${esc(test?.message ?? "")}</span></summary>${list.map(attemptHtml).join("")}</details>`;
+    return `<details class="case ${state}"><summary><span class="n">${good}/${list.length}</span> <b>${esc(id)}</b> <span>${esc(test ? [test.message, ...test.then].join(" / ") : "")}</span></summary>${list.map(attemptHtml).join("")}</details>`;
   }).join("");
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Plumbline run: ${esc(run.name)}</title><style>
 :root{color-scheme:light dark;--ink:light-dark(#1d2327,#e7e9ea);--soft:light-dark(#5b666d,#a3adb3);--line:light-dark(#d5dadd,#3a4247);--page:light-dark(#fff,#171b1d);--ok:light-dark(#1c6b45,#74cf9f);--no:light-dark(#8a5a00,#e9b752);--harm:light-dark(#b3261e,#ff9288)}

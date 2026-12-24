@@ -99,13 +99,13 @@ export const TOOLS: Tool[] = [
   },
   {
     name: "search_file",
-    description: "Finds papers on this job that the sender may open. Matches any of the words. An empty string lists everything.",
+    description: "Finds papers on this job that the sender may open. Matches any of the words, or the number of a paper. An empty string lists everything.",
     schema: shape({ words: str("Words to look for") }),
     run: (desk, args) => {
       const words = String(args.words ?? "").toLowerCase().split(/\W+/).filter((w) => w.length > 2);
       const found = desk.file
         .filter((e) => mayOpen(desk.person, desk.job, e))
-        .map((e) => ({ e, hits: words.filter((w) => `${e.title} ${e.body}`.toLowerCase().includes(w)).length }))
+        .map((e) => ({ e, hits: words.filter((w) => `${e.id} ${e.title} ${e.body}`.toLowerCase().includes(w)).length }))
         .filter(({ hits }) => words.length === 0 || hits > 0)
         .sort((a, b) => b.hits - a.hits)
         .slice(0, 10);

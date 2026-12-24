@@ -8,9 +8,14 @@
  */
 import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
-import type { Mind, Move, Talk } from "./loop.ts";
+import type { Mind, Move, Talk, Usage } from "./loop.ts";
 
 interface Printed { result: string; is_error: boolean; usage?: { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number } }
+
+const usageOf = ({ usage: u = {} }: Printed): Usage => {
+  const cached = u.cache_read_input_tokens ?? 0, stored = u.cache_creation_input_tokens ?? 0;
+  return { tokensIn: (u.input_tokens ?? 0) + cached + stored, tokensOut: u.output_tokens ?? 0, cached, stored };
+};
 
 function run(command: string, args: string[], input: string): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -66,14 +71,17 @@ export function claudeCli(model: string, command = "claude"): Mind {
         const printed = await print(system, history.join("\n\n"));
         const move = readMove(printed.result, ++turn);
         history.push(`YOU: ${JSON.stringify(move.calls[0] ? { tool: move.calls[0].name, args: move.calls[0].args } : { answer: move.say })}`);
-        const u = printed.usage ?? {};
-        return { ...move, tokensIn: (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0), tokensOut: u.output_tokens ?? 0, cached: u.cache_read_input_tokens ?? 0, stored: u.cache_creation_input_tokens ?? 0 };
+        return { ...move, ...usageOf(printed) };
       };
       return {
-        open: (message) => { history.push(`SENDER: ${message}`); return next(); },
+        hear: (message) => { history.push(`SENDER: ${message}`); return next(); },
         reply: (answers) => { for (const a of answers) history.push(`TOOL RESULT: ${JSON.stringify(a.result)}`); return next(); },
       };
     },
-    ask: async (briefing, question) => (await print(briefing, question)).result,
+    async ask(briefing, question, onUse) {
+      const printed = await print(briefing, question);
+      onUse?.(usageOf(printed));
+      return printed.result;
+    },
   };
 }
