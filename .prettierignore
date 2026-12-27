@@ -1,0 +1,7 @@
+docs/runs/
+runs/
+log/
+package-lock.json
+bar.json
+sealed.json
+*.md
