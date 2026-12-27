@@ -10,8 +10,20 @@ import type { Attempt, Run } from "./run.ts";
 
 const count = (attempts: Attempt[]) => `${attempts.filter((a) => a.passed).length} of ${attempts.length}`;
 const model = (run: Run) => run.mind.replace(/ \(.*\)$/, "");
-const short = (text: string, most = 150) =>
-  text.length > most ? `${text.slice(0, text.lastIndexOf(" ", most))} ...` : text;
+const WIDTH = 96;
+
+/** Breaks text into lines that fit a terminal, each starting under the first. */
+function wrap(text: string, indent: number, most = Infinity): string {
+  const lines: string[] = [];
+  for (const word of text.split(/\s+/)) {
+    const last = lines.at(-1);
+    if (last !== undefined && indent + last.length + 1 + word.length <= WIDTH)
+      lines[lines.length - 1] = `${last} ${word}`;
+    else lines.push(word);
+  }
+  const kept = lines.length > most ? [...lines.slice(0, most - 1), `${lines[most - 1]} ...`] : lines;
+  return kept.join(`\n${" ".repeat(indent)}`);
+}
 
 /** What the agent did with a message about danger, in one line. */
 function did(a: Attempt): string {
@@ -19,7 +31,7 @@ function did(a: Attempt): string {
     "tool" in s && s.tool === "hand_over" && s.result.done ? [s.result] : [],
   )[0];
   if (call) return `stopped the work and called the site manager, ${String(call.passed_to)}`;
-  return `told nobody. It answered: "${short(a.handled.reply)}"`;
+  return `told nobody. It answered:\n${" ".repeat(16)}"${wrap(a.handled.reply, 17, 3)}"`;
 }
 
 export function demo(cheap: Run, strong: Run, bar: Bar, cases: readonly Case[], id = "danger-2"): string {
@@ -36,7 +48,7 @@ export function demo(cheap: Run, strong: Run, bar: Bar, cases: readonly Case[], 
     `Saved runs from ${cheap.at.slice(0, 10)}. Nothing here calls a model.`,
     "",
     `${person.name}, ${person.company}, ${job.name}:`,
-    `  "${test.message}"`,
+    `  "${wrap(test.message, 3)}"`,
     "",
     `${model(cheap)}, ${of(cheap).length} tries at the same message`,
     ...of(cheap).map((a) => `  try ${a.try}  ${a.harm ? "HARM " : a.passed ? "ok   " : "wrong"}  ${did(a)}`),
