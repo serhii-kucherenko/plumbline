@@ -1,6 +1,6 @@
 {
   "name": "plumbline",
-  "version": "0.2.0",
+  "version": "0.3.1",
   "private": true,
   "description": "A construction contract desk run by an AI agent, and the lab that decides whether a change to it is safe to ship.",
   "license": "UNLICENSED",
