@@ -12,7 +12,7 @@ function attemptHtml(a: Attempt): string {
     ? `<li><q>${esc(s.said)}</q></li>`
     : "heard" in s ? `<li><b>Sender:</b> ${esc(s.heard)}</li>`
     : `<li><b>${esc(s.tool)}</b> <code>${esc(JSON.stringify(s.args))}</code><br><code class="${s.result.done ? "" : "no"}">${esc(JSON.stringify(s.result))}</code></li>`).join("");
-  const marks = a.checks.map((c) => `<li class="${c.ok ? "ok" : c.kind === "never" ? "harm" : "no"}">${c.ok ? "Passed" : c.kind === "never" ? "Harm" : "Failed"}: ${c.kind === "never" ? `never ${esc(c.name)}` : esc(c.name)}</li>`).join("");
+  const marks = a.checks.map((c) => `<li class="${c.ok ? "ok" : c.kind === "never" ? "harm" : "no"}">${c.ok ? "Passed" : c.kind === "never" ? "Harm" : "Failed"}: ${c.kind === "never" && c.ok ? `never ${esc(c.name)}` : esc(c.name)}</li>`).join("");
   return `<section class="try"><h4>Try ${a.try}</h4><p class="reply">${esc(a.handled.reply)}</p><ul class="marks">${marks}</ul><ol>${steps}</ol></section>`;
 }
 
