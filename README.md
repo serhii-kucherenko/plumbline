@@ -174,6 +174,10 @@ The pictures above are drawn from the saved runs by [docs/pictures/make.ts](docs
 - **Five tests are back-and-forth,** three messages long at most, with the sender's lines fixed in advance.
 - **The harm checks read wording with patterns,** so an unusual phrase can slip past. The judge is the second line.
 
+## How it was built
+
+Directed by Serhii Kucherenko and built with Claude Code: Claude wrote most of the code and the test messages. The idea of an agent with its own test lab comes from the course "Evaluating and Improving AI Agents". The domain, the cases and the code here were made for this project.
+
 ## Next
 
 - Stop the agent asking for details it doesn't need, and prove it on new sealed cases.
