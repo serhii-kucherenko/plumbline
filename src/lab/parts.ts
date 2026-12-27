@@ -20,16 +20,24 @@ export function partOf(id: string, cases: readonly Case[]): Part {
 }
 export const only = (part: Part, cases: readonly Case[]) => cases.filter((c) => partOf(c.id, cases) === part);
 
-export interface Seal { at: string; briefings: { name: string; mark: string }[]; opened: string[] }
+export interface Seal {
+  at: string;
+  briefings: { name: string; mark: string }[];
+  opened: string[];
+}
 export const markOf = (briefing: string) => createHash("sha256").update(briefing.trim()).digest("hex").slice(0, 16);
 
 export function seal(existing: Seal | undefined, briefings: { name: string; text: string }[], at: string): Seal {
-  if (existing?.opened.length) throw new Error(`The final messages were already used by ${existing.opened.join(", ")}. Write new final messages before sealing another briefing`);
+  if (existing?.opened.length)
+    throw new Error(
+      `The final messages were already used by ${existing.opened.join(", ")}. Write new final messages before sealing another briefing`,
+    );
   return { at, briefings: briefings.map(({ name, text }) => ({ name, mark: markOf(text) })), opened: [] };
 }
 
 /** Checks the briefing was settled beforehand, and records that the final messages have now been seen. */
 export function open(sealed: Seal | undefined, briefing: string, run: string): Seal {
-  if (!sealed?.briefings.some((b) => b.mark === markOf(briefing))) throw new Error("Seal this briefing before running the final messages: npm run seal -- <briefing files>");
+  if (!sealed?.briefings.some((b) => b.mark === markOf(briefing)))
+    throw new Error("Seal this briefing before running the final messages: npm run seal -- <briefing files>");
   return { ...sealed, opened: [...new Set([...sealed.opened, run])] };
 }

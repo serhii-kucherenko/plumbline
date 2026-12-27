@@ -5,7 +5,7 @@ import { countForward, isDay } from "../src/contract/calendar.ts";
 import { JOBS } from "../src/contract/jobs.ts";
 import { approverFor, clauseOn, deadline, price } from "../src/contract/rules.ts";
 
-const [school, homes, store] = JOBS as [typeof JOBS[0], typeof JOBS[0], typeof JOBS[0]];
+const [school, homes, store] = JOBS as [(typeof JOBS)[0], (typeof JOBS)[0], (typeof JOBS)[0]];
 const rates = (job: typeof school) => Object.values(job.rates).flat();
 
 test("working days skip weekends and closed days", () => {
@@ -29,16 +29,46 @@ test("deadlines for the tricky cases", () => {
   assert.equal(deadline(homes, "notice", "2027-03-06").due, "2027-03-20");
   assert.equal(deadline(store, "notice", "2027-03-09").due, "2027-03-19");
   assert.equal(deadline(store, "delay", "2027-03-08").due, "2027-03-12");
-  assert.deepEqual([deadline(store, "notice", "2027-02-26").due, deadline(store, "notice", "2027-02-26").late], ["2027-03-10", false]);
+  assert.deepEqual(
+    [deadline(store, "notice", "2027-02-26").due, deadline(store, "notice", "2027-02-26").late],
+    ["2027-03-10", false],
+  );
   assert.equal(deadline(school, "notice", "2027-02-22").late, true);
 });
 test("prices", () => {
   // 12 x 184.50 = 2,214.00, plus 15%
-  assert.deepEqual(price(school, rates(school), [{ code: "EL-10", quantity: 12 }], false), { base: 221_400, markup: 33_210, total: 254_610, percent: 15 });
+  assert.deepEqual(price(school, rates(school), [{ code: "EL-10", quantity: 12 }], false), {
+    base: 221_400,
+    markup: 33_210,
+    total: 254_610,
+    percent: 15,
+  });
   // 14.5 x 231.90 = 3,362.55 and 9 x 58.40 = 525.60, plus 5% of 3,888.15 = 194.41
-  assert.equal(price(school, rates(school), [{ code: "GW-05", quantity: 14.5 }, { code: "GW-11", quantity: 9 }], true).total, 408_256);
+  assert.equal(
+    price(
+      school,
+      rates(school),
+      [
+        { code: "GW-05", quantity: 14.5 },
+        { code: "GW-11", quantity: 9 },
+      ],
+      true,
+    ).total,
+    408_256,
+  );
   // 2.4 x 5,475.00 = 13,140.00 and 16 x 89.25 = 1,428.00, plus 18% of 14,568.00 = 2,622.24
-  assert.equal(price(store, rates(store), [{ code: "ST-01", quantity: 2.4 }, { code: "ST-08", quantity: 16 }], false).total, 1_719_024);
+  assert.equal(
+    price(
+      store,
+      rates(store),
+      [
+        { code: "ST-01", quantity: 2.4 },
+        { code: "ST-08", quantity: 16 },
+      ],
+      false,
+    ).total,
+    1_719_024,
+  );
 });
 test("approval limits include the limit itself", () => {
   assert.equal(approverFor(homes, 500_000), "project_manager");

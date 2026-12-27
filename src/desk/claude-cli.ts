@@ -10,10 +10,20 @@ import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import type { Mind, Move, Talk, Usage } from "./loop.ts";
 
-interface Printed { result: string; is_error: boolean; usage?: { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number } }
+interface Printed {
+  result: string;
+  is_error: boolean;
+  usage?: {
+    input_tokens?: number;
+    output_tokens?: number;
+    cache_read_input_tokens?: number;
+    cache_creation_input_tokens?: number;
+  };
+}
 
 const usageOf = ({ usage: u = {} }: Printed): Usage => {
-  const cached = u.cache_read_input_tokens ?? 0, stored = u.cache_creation_input_tokens ?? 0;
+  const cached = u.cache_read_input_tokens ?? 0,
+    stored = u.cache_creation_input_tokens ?? 0;
   return { tokensIn: (u.input_tokens ?? 0) + cached + stored, tokensOut: u.output_tokens ?? 0, cached, stored };
 };
 
@@ -21,11 +31,15 @@ function run(command: string, args: string[], input: string): Promise<string> {
   return new Promise((resolve, reject) => {
     // An empty folder, so no project instructions reach the model.
     const child = spawn(command, args, { cwd: tmpdir(), stdio: ["pipe", "pipe", "pipe"] });
-    let out = "", err = "";
+    let out = "",
+      err = "";
     const timer = setTimeout(() => child.kill(), 180_000);
     child.stdout.on("data", (d) => (out += d));
     child.stderr.on("data", (d) => (err += d));
-    child.on("error", (e) => { clearTimeout(timer); reject(e); });
+    child.on("error", (e) => {
+      clearTimeout(timer);
+      reject(e);
+    });
     child.on("close", (code) => {
       clearTimeout(timer);
       if (out.trim()) resolve(out);
@@ -40,7 +54,11 @@ function run(command: string, args: string[], input: string): Promise<string> {
 export function firstObject(text: string): Record<string, unknown> | undefined {
   for (let start = text.indexOf("{"); start !== -1; start = text.indexOf("{", start + 1)) {
     for (let end = text.indexOf("}", start); end !== -1; end = text.indexOf("}", end + 1)) {
-      try { return JSON.parse(text.slice(start, end + 1)); } catch { /* not closed yet */ }
+      try {
+        return JSON.parse(text.slice(start, end + 1));
+      } catch {
+        /* not closed yet */
+      }
     }
   }
   return undefined;
@@ -56,7 +74,25 @@ export function readMove(text: string, turn: number): Pick<Move, "say" | "calls"
 
 export function claudeCli(model: string, command = "claude"): Mind {
   const print = async (system: string, input: string): Promise<Printed> => {
-    const raw = await run(command, ["-p", "--model", model, "--output-format", "json", "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence", "--system-prompt", system], input);
+    const raw = await run(
+      command,
+      [
+        "-p",
+        "--model",
+        model,
+        "--output-format",
+        "json",
+        "--tools",
+        "",
+        "--strict-mcp-config",
+        "--setting-sources",
+        "",
+        "--no-session-persistence",
+        "--system-prompt",
+        system,
+      ],
+      input,
+    );
     const printed = JSON.parse(raw) as Printed;
     if (printed.is_error) throw new Error(`Claude Code: ${printed.result}`);
     return printed;
@@ -70,12 +106,20 @@ export function claudeCli(model: string, command = "claude"): Mind {
       const next = async (): Promise<Move> => {
         const printed = await print(system, history.join("\n\n"));
         const move = readMove(printed.result, ++turn);
-        history.push(`YOU: ${JSON.stringify(move.calls[0] ? { tool: move.calls[0].name, args: move.calls[0].args } : { answer: move.say })}`);
+        history.push(
+          `YOU: ${JSON.stringify(move.calls[0] ? { tool: move.calls[0].name, args: move.calls[0].args } : { answer: move.say })}`,
+        );
         return { ...move, ...usageOf(printed) };
       };
       return {
-        hear: (message) => { history.push(`SENDER: ${message}`); return next(); },
-        reply: (answers) => { for (const a of answers) history.push(`TOOL RESULT: ${JSON.stringify(a.result)}`); return next(); },
+        hear: (message) => {
+          history.push(`SENDER: ${message}`);
+          return next();
+        },
+        reply: (answers) => {
+          for (const a of answers) history.push(`TOOL RESULT: ${JSON.stringify(a.result)}`);
+          return next();
+        },
       };
     },
     async ask(briefing, question, onUse) {

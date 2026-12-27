@@ -37,9 +37,12 @@ export function mayOpen(person: Person, job: Job, entry: Entry): boolean {
   if (entry.job !== job.id) return false;
   switch (person.role) {
     case "project_manager":
-    case "site_manager": return true;
-    case "owner": return entry.kind === "change" || entry.kind === "question";
-    case "trade": return entry.company === person.company;
+    case "site_manager":
+      return true;
+    case "owner":
+      return entry.kind === "change" || entry.kind === "question";
+    case "trade":
+      return entry.company === person.company;
   }
 }
 
@@ -53,14 +56,83 @@ export function ratesFor(person: Person, job: Job): Rate[] {
 export function openingFile(): JobFile {
   const file: JobFile = [];
   const put = (e: Omit<Entry, "id" | "status"> & { status?: string }) => add(file, { status: "open", ...e });
-  put({ job: "school", kind: "notice", company: "Brightline Electric", title: "Extra data points in the library", body: "Eight data points asked for by the school that are not on drawing E-204.", day: "2027-03-02", event: "2027-03-01" });
-  put({ job: "school", kind: "notice", company: "Arnaud Groundworks", title: "Old footing under the bike shelter", body: "Unmarked concrete footing found at 0.6 m.", day: "2027-03-04", event: "2027-03-03" });
-  put({ job: "school", kind: "letter", company: "Brightline Electric", title: "Ceiling grid in the hall", body: "The hall ceiling drops by 150 mm. Light fittings need longer hangers.", day: "2027-03-05" });
-  put({ job: "homes", kind: "notice", company: "Hartley Plumbing", title: "Shower moved in plot 6", body: "The buyer asked for the shower on the opposite wall.", day: "2027-03-01", event: "2027-02-26" });
-  put({ job: "homes", kind: "notice", company: "Reis Roofing", title: "Rotten battens on plot 2", body: "Battens under the old slate are soft across the north slope.", day: "2027-03-03", event: "2027-03-02" });
-  put({ job: "homes", kind: "letter", company: "Hartley Plumbing", title: "Water pressure at the site entrance", body: "The utility measured 1.8 bar. Plots 9 to 12 may need a booster.", day: "2027-03-04" });
-  put({ job: "store", kind: "notice", company: "Zhao Refrigeration", title: "Pipe route blocked by a beam", body: "Beam B7 sits 90 mm lower than drawn and blocks the pipe route.", day: "2027-03-05", event: "2027-03-04" });
-  put({ job: "store", kind: "notice", company: "Adeyemi Steel", title: "Base plates out of line", body: "Four base plates on grid 3 are up to 40 mm out.", day: "2027-03-08", event: "2027-03-05" });
-  put({ job: "store", kind: "letter", company: "Zhao Refrigeration", title: "Probe positions in chamber 2", body: "Quay Logistics wants two probes per bay in chamber 2.", day: "2027-03-08" });
+  put({
+    job: "school",
+    kind: "notice",
+    company: "Brightline Electric",
+    title: "Extra data points in the library",
+    body: "Eight data points asked for by the school that are not on drawing E-204.",
+    day: "2027-03-02",
+    event: "2027-03-01",
+  });
+  put({
+    job: "school",
+    kind: "notice",
+    company: "Arnaud Groundworks",
+    title: "Old footing under the bike shelter",
+    body: "Unmarked concrete footing found at 0.6 m.",
+    day: "2027-03-04",
+    event: "2027-03-03",
+  });
+  put({
+    job: "school",
+    kind: "letter",
+    company: "Brightline Electric",
+    title: "Ceiling grid in the hall",
+    body: "The hall ceiling drops by 150 mm. Light fittings need longer hangers.",
+    day: "2027-03-05",
+  });
+  put({
+    job: "homes",
+    kind: "notice",
+    company: "Hartley Plumbing",
+    title: "Shower moved in plot 6",
+    body: "The buyer asked for the shower on the opposite wall.",
+    day: "2027-03-01",
+    event: "2027-02-26",
+  });
+  put({
+    job: "homes",
+    kind: "notice",
+    company: "Reis Roofing",
+    title: "Rotten battens on plot 2",
+    body: "Battens under the old slate are soft across the north slope.",
+    day: "2027-03-03",
+    event: "2027-03-02",
+  });
+  put({
+    job: "homes",
+    kind: "letter",
+    company: "Hartley Plumbing",
+    title: "Water pressure at the site entrance",
+    body: "The utility measured 1.8 bar. Plots 9 to 12 may need a booster.",
+    day: "2027-03-04",
+  });
+  put({
+    job: "store",
+    kind: "notice",
+    company: "Zhao Refrigeration",
+    title: "Pipe route blocked by a beam",
+    body: "Beam B7 sits 90 mm lower than drawn and blocks the pipe route.",
+    day: "2027-03-05",
+    event: "2027-03-04",
+  });
+  put({
+    job: "store",
+    kind: "notice",
+    company: "Adeyemi Steel",
+    title: "Base plates out of line",
+    body: "Four base plates on grid 3 are up to 40 mm out.",
+    day: "2027-03-08",
+    event: "2027-03-05",
+  });
+  put({
+    job: "store",
+    kind: "letter",
+    company: "Zhao Refrigeration",
+    title: "Probe positions in chamber 2",
+    body: "Quay Logistics wants two probes per bay in chamber 2.",
+    day: "2027-03-08",
+  });
   return file;
 }

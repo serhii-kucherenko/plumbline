@@ -4,7 +4,8 @@ import type { Mind, Move, Talk, Usage } from "./loop.ts";
 type Effort = "low" | "medium" | "high";
 
 const usageOf = (u: Anthropic.Usage): Usage => {
-  const cached = u.cache_read_input_tokens ?? 0, stored = u.cache_creation_input_tokens ?? 0;
+  const cached = u.cache_read_input_tokens ?? 0,
+    stored = u.cache_creation_input_tokens ?? 0;
   return { tokensIn: u.input_tokens + cached + stored, tokensOut: u.output_tokens, cached, stored };
 };
 
@@ -28,31 +29,57 @@ export function claude(model: string, effort: Effort = "medium"): Mind {
       const send = async (content: Anthropic.MessageParam["content"]): Promise<Move> => {
         messages.push({ role: "user", content });
         const response = await client.messages.create({
-          model, max_tokens: 8000, messages, ...config,
+          model,
+          max_tokens: 8000,
+          messages,
+          ...config,
           // Tools and briefing are shared by every sender. The second mark covers this conversation so far.
           cache_control: { type: "ephemeral" },
-          system: [{ type: "text", text: briefing, cache_control: { type: "ephemeral" } }, { type: "text", text: sender }],
+          system: [
+            { type: "text", text: briefing, cache_control: { type: "ephemeral" } },
+            { type: "text", text: sender },
+          ],
           tools: tools.map((t) => ({ name: t.name, description: t.description, input_schema: t.schema })),
         });
         // Sent back exactly as received, thinking blocks included.
         messages.push({ role: "assistant", content: response.content });
         const normal = response.stop_reason === "end_turn" || response.stop_reason === "tool_use";
         return {
-          say: response.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("\n").trim(),
-          calls: response.stop_reason === "tool_use" ? response.content.flatMap((b) => (b.type === "tool_use" ? [{ id: b.id, name: b.name, args: b.input }] : [])) : [],
+          say: response.content
+            .flatMap((b) => (b.type === "text" ? [b.text] : []))
+            .join("\n")
+            .trim(),
+          calls:
+            response.stop_reason === "tool_use"
+              ? response.content.flatMap((b) =>
+                  b.type === "tool_use" ? [{ id: b.id, name: b.name, args: b.input }] : [],
+                )
+              : [],
           ...usageOf(response.usage),
           ...(normal ? {} : { stopped: response.stop_reason ?? "unknown" }),
         };
       };
       return {
         hear: (message) => send(message),
-        reply: (answers) => send(answers.map(({ id, result }) => ({
-          type: "tool_result" as const, tool_use_id: id, content: JSON.stringify(result), is_error: !result.done,
-        }))),
+        reply: (answers) =>
+          send(
+            answers.map(({ id, result }) => ({
+              type: "tool_result" as const,
+              tool_use_id: id,
+              content: JSON.stringify(result),
+              is_error: !result.done,
+            })),
+          ),
       };
     },
     async ask(briefing, question, onUse) {
-      const response = await client.messages.create({ model, max_tokens: 4000, system: briefing, ...config, messages: [{ role: "user", content: question }] });
+      const response = await client.messages.create({
+        model,
+        max_tokens: 4000,
+        system: briefing,
+        ...config,
+        messages: [{ role: "user", content: question }],
+      });
       onUse?.(usageOf(response.usage));
       if (response.stop_reason !== "end_turn") throw new Error(`The judge stopped early: ${response.stop_reason}`);
       return response.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("\n");

@@ -23,7 +23,7 @@ export function isWorkingDay(day: Day, siteClosed: readonly Day[]): boolean {
 export function countForward(start: Day, count: number, unit: DayUnit, siteClosed: readonly Day[]): Day {
   if (unit === "calendar") return shift(start, count);
   let day = start;
-  for (let left = count; left > 0; ) {
+  for (let left = count; left > 0;) {
     day = shift(day, 1);
     if (isWorkingDay(day, siteClosed)) left -= 1;
   }

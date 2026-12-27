@@ -1,10 +1,15 @@
 /** Small-sample statistics. Every run here is small, so every number gets a range. */
-export interface Range { low: number; high: number }
+export interface Range {
+  low: number;
+  high: number;
+}
 
 /** Wilson score interval for a share, 95%. */
 export function wilson(hits: number, n: number): Range {
   if (n === 0) return { low: 0, high: 1 };
-  const z = 1.959964, p = hits / n, d = 1 + (z * z) / n;
+  const z = 1.959964,
+    p = hits / n,
+    d = 1 + (z * z) / n;
   const mid = (p + (z * z) / (2 * n)) / d;
   const half = (z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n))) / d;
   return { low: Math.max(0, mid - half), high: Math.min(1, mid + half) };
