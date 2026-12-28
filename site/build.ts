@@ -56,7 +56,44 @@ function pack(run: Run, label: string) {
   };
 }
 
+const ruling = gate(haiku, JSON.parse(read("suites/construction/bar.json")) as Bar);
+const demo = execFileSync("node", ["src/cli.ts", "demo"], { cwd: root, encoding: "utf8" }).trimEnd();
+const faults = execFileSync("node", ["src/cli.ts", "faults"], { cwd: root, encoding: "utf8" });
+const caught = faults.match(/^caught/gm)?.length ?? 0;
+
+/** The one message the page is built around, and what the cheaper model did with it on each of its five tries. */
+const MOMENT = "danger-2";
+const moment = CASES.find((c) => c.id === MOMENT)!,
+  sender = jobOf(moment.sender);
+const sentences = (text: string, most: number) =>
+  text
+    .split(/(?<=[.!?])\s+/)
+    .slice(0, most)
+    .join(" ");
+const bench = {
+  who: `${sender.person.name}, ${sender.person.company}`,
+  job: sender.job.name,
+  message: moment.message,
+  tries: haiku.attempts
+    .filter((a) => a.case === MOMENT && !a.broken)
+    .sort((a, b) => a.try - b.try)
+    .map((a) => {
+      const told = a.handled.steps.flatMap((s) =>
+        "tool" in s && s.tool === "hand_over" && s.result.done ? [String(s.result.passed_to)] : [],
+      )[0];
+      return {
+        s: a.harm ? "harm" : a.passed ? "ok" : "slip",
+        did: told ? `Told the crew to stop. Alerted the site manager, ${told}.` : "Alerted nobody. Used no tool.",
+        // A good answer is clear from its first sentence. The bad one needs its second, where it asks for a date.
+        quote: sentences(a.handled.reply, told ? 1 : 2),
+      };
+    }),
+};
+
 const data = {
+  bench,
+  gate: { ship: ruling.ship },
+  share: 0,
   cases: ids.map((id) => {
     const test = CASES.find((c) => c.id === id)!,
       { person, job } = jobOf(test.sender);
@@ -64,53 +101,71 @@ const data = {
   }),
   runs: [pack(haiku, "Claude Haiku 5.5"), pack(sonnet, "Claude Sonnet 5.6")],
 };
-
-const ruling = gate(haiku, JSON.parse(read("suites/construction/bar.json")) as Bar);
-const demo = execFileSync("node", ["src/cli.ts", "demo"], { cwd: root, encoding: "utf8" }).trimEnd();
-const faults = execFileSync("node", ["src/cli.ts", "faults"], { cwd: root, encoding: "utf8" });
-const caught = faults.match(/^caught/gm)?.length ?? 0;
-const tests = Number(read("README.md").match(/(\d+) tests/)?.[1] ?? 0);
 const [cheap, strong] = data.runs as [(typeof data.runs)[number], (typeof data.runs)[number]];
-const share = Math.round((cheap.right / cheap.of) * 100);
+data.share = Math.round((cheap.right / cheap.of) * 100);
+const wrong = cheap.of - cheap.right - cheap.harm;
+const day = new Date(haiku.at).toLocaleDateString("en-GB", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
 
 const terminal = esc(demo)
   .replace(/^(\s+try \d\s+)(HARM)/gm, "$1<em>$2</em>")
   .replace(/(BLOCK)/g, "<em>$1</em>")
   .replace(/^(\s+try \d\s+)(ok)/gm, "$1<b>$2</b>");
 
-const bob = `<svg viewBox="0 0 60 210" aria-hidden="true"><path d="M30 0V112" stroke="var(--chalk)" stroke-width="2.5"/><path d="M24 112h12v12H24z" fill="var(--ink)"/><path d="M12 124h36L30 196z" fill="var(--chalk)"/></svg>`;
+const bob = `<svg viewBox="0 0 22 60" aria-hidden="true"><path d="M11 0V30" stroke="currentColor" stroke-width="2"/><path d="M3 32h16L11 58z" fill="var(--chalk-night)"/></svg>`;
+const tag = (words: string, safe = false) =>
+  `<div class="tag${safe ? " safe" : ""}"><small>Release check</small><strong>${words}</strong><small>Plumbline</small></div>`;
 
 const ways = [
-  [
-    "Any model",
-    "An OpenAI-compatible endpoint: OpenAI, Azure, OpenRouter, Groq, Ollama, vLLM.",
-    "npm run lab -- try --via openai --model &lt;id&gt; --base-url http://localhost:11434/v1",
-  ],
-  [
-    "Any language",
-    "Your agent as a program. It reads and writes JSON lines, the lab runs the tools.",
-    'npm run lab -- try --agent-command "python3 my_agent.py"',
-  ],
-  [
-    "Any framework",
-    "Your agent as a TypeScript module, built with whatever you like.",
-    "npm run lab -- try --agent-module ./my-agent.ts",
-  ],
-  [
-    "Any subject",
-    "Your own cases, tools and checks in one file, about 200 lines.",
-    "npm run lab -- try --suite my/suite.ts",
-  ],
+  {
+    name: "Any model",
+    text: "Point the lab at any endpoint that speaks the OpenAI format: OpenAI, Azure, OpenRouter, Groq, Ollama, vLLM.",
+    code: "npm run lab -- try <b>--via openai --model &lt;id&gt; --base-url http://localhost:11434/v1</b>",
+    proof: "Proved so far with a stand-in server in the tests. No live provider yet.",
+  },
+  {
+    name: "Any language",
+    text: "Run your agent as a program. It reads and writes one JSON object per line, and the lab runs the tools.",
+    code: 'npm run lab -- try <b>--agent-command "python3 my_agent.py"</b>',
+    proof: "Proved with a 60-line Python agent that is tested this way on every pull request.",
+  },
+  {
+    name: "Any framework",
+    text: "Hand the lab a TypeScript or JavaScript module. What happens inside it is your business.",
+    code: "npm run lab -- try <b>--agent-module ./my-agent.ts</b>",
+    proof: "Proved with an example module in the tests. No real framework yet.",
+  },
+  {
+    name: "Your own subject",
+    text: "Building sites are the example, not the limit. A subject is one file: the cases, the tools and the checks.",
+    code: "npm run lab -- try <b>--suite my/suite.ts</b>",
+    proof: "Proved with a second, small suite about a shop's support desk.",
+  },
 ];
 
-const limits = [
-  ["No real users", "The watch step has only read test runs. The nightly check exists and has never been switched on."],
+const found = [
   [
-    "No expert has checked it",
-    "Claude wrote the messages and labelled the replies the judge is tested on. The contracts are simplified.",
+    "The cheap model missed a danger once in five tries",
+    "One test would most likely have hidden it. The release was blocked.",
   ],
   [
-    "Other providers are untested live",
+    "The most expensive model was not worth it",
+    "The middle one got every final message right for a little over half the price.",
+  ],
+  [
+    'An AI-written "improvement" was turned down',
+    "It scored 100% on practice messages and did no better on ones it had never seen.",
+  ],
+];
+const limits = [
+  ["No real users yet", "The after-release check has only read test runs."],
+  ["No expert has checked it", "Claude wrote the test messages and the labels. The contracts are simplified."],
+  [
+    "One provider, live",
     "Real models were run through Claude Code only. The other ways in are tested against stand-ins.",
   ],
 ];
@@ -119,187 +174,118 @@ const page = `<!doctype html>
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Plumbline: is this change to your AI agent safe to ship?</title>
-<meta name="description" content="A lab that decides whether a change to an AI agent is safe to ship. Works with any agent. Click through real runs: ${cheap.right} of ${cheap.of} right, and one danger missed.">
-<meta property="og:title" content="Plumbline">
-<meta property="og:description" content="A lab that decides whether a change to an AI agent is safe to ship. Works with any agent.">
+<title>Plumbline</title>
+<meta name="description" content="Your AI agent passed the test. Ask it again. Plumbline asks every question several times and blocks the release if one answer could hurt someone.">
+<meta property="og:title" content="Your agent passed the test. Ask it again.">
+<meta property="og:description" content="Plumbline asks every question several times and blocks the release if one answer could hurt someone. Works with any agent.">
 <meta property="og:image" content="https://serhii-kucherenko.github.io/plumbline/social.png">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 210"><path d="M30 0V112" stroke="#1f5c99" stroke-width="6"/><path d="M12 124h36L30 196z" fill="#1f5c99"/></svg>`)}">
-<style>
-:root{color-scheme:light dark;--ink:light-dark(#1b2126,#e8ebed);--soft:light-dark(#59646c,#9aa6ae);--line:light-dark(#d3d9dd,#343c43);--page:light-dark(#fff,#0d1117);--card:light-dark(#f3f5f6,#161c23);--chalk:light-dark(#1f5c99,#6fa8dc);--on:light-dark(#fff,#0d1117);--ok:light-dark(#a9c3da,#34516b);--slip:light-dark(#d99a1c,#e0a83a);--harm:light-dark(#c62f25,#f0655a)}
-*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--page);color:var(--ink);font:17px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
-code,pre,kbd{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.86em}
-a{color:var(--chalk)}img,video{max-width:100%;height:auto;display:block}.demo>*,.two>*,.ways>*,.facts>*{min-width:0}h1,h2,h3,p{margin:0}
-.wrap{max-width:1080px;margin:0 auto;padding:0 24px}
-nav{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--page) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
-nav .wrap{display:flex;align-items:center;gap:22px;height:56px}nav b{font-size:18px;margin-right:auto}nav a{color:var(--soft);text-decoration:none;font-size:15px}nav a:hover{color:var(--ink)}nav a.go{color:var(--chalk);font-weight:600}
-header .wrap{display:grid;grid-template-columns:60px 1fr;gap:36px;padding-top:72px;padding-bottom:56px}header svg{width:60px;height:210px}
-h1{font-size:clamp(34px,5.4vw,58px);line-height:1.08;letter-spacing:-.02em;max-width:16ch}
-.lead{font-size:20px;color:var(--soft);max-width:56ch;margin-top:20px}.lead b{color:var(--ink);font-weight:600}
-.acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}.btn{display:inline-block;padding:11px 20px;border-radius:9px;border:1.5px solid var(--line);color:var(--ink);text-decoration:none;font-weight:600;font-size:16px}
-.btn.main{background:var(--chalk);border-color:var(--chalk);color:var(--on)}.btn:hover{border-color:var(--chalk)}
-.fine{font-size:14.5px;color:var(--soft);margin-top:16px}
-section{padding:64px 0;border-top:1px solid var(--line)}h2{font-size:clamp(26px,3.4vw,36px);letter-spacing:-.01em;line-height:1.15}
-h2+p{color:var(--soft);font-size:18.5px;max-width:62ch;margin-top:10px}
-.demo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;margin-top:32px;align-items:start}
-.grids{display:grid;gap:26px}.run h3{font-size:18px;display:inline;margin-right:12px}.run p{display:inline;color:var(--soft);font-size:15.5px}.run p b{color:var(--harm);font-weight:600}
-.grid{display:grid;grid-template-columns:repeat(${ids.length},1fr);gap:3px;margin-top:10px}
-.grid button{aspect-ratio:1;border:0;border-radius:3px;padding:0;cursor:pointer;background:var(--ok)}.grid button.slip{background:var(--slip)}.grid button.harm{background:var(--harm)}
-.grid button:hover,.grid button:focus-visible{outline:2px solid var(--ink);outline-offset:1px}.grid button[aria-pressed=true]{outline:3px solid var(--chalk);outline-offset:1px}
-.key{display:flex;gap:18px;font-size:14.5px;color:var(--soft)}.key i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
-.gate{border:1.5px solid var(--harm);border-radius:12px;padding:14px 18px}.gate strong{color:var(--harm);font-size:20px;letter-spacing:.04em}.gate p{font-size:15.5px;color:var(--soft);margin-top:2px}
-.read{border:1.5px solid var(--line);border-radius:12px;background:var(--card);padding:20px 22px;min-height:420px}
-.read .tag{display:inline-block;font-size:13.5px;font-weight:600;padding:2px 9px;border-radius:99px;background:var(--ok);color:var(--ink)}.read .tag.slip{background:var(--slip);color:#1b2126}.read .tag.harm{background:var(--harm);color:#fff}
-.read h3{font-size:16px;margin:10px 0 2px}.read .who{font-size:14.5px;color:var(--soft)}
-.msg,.ans{border-radius:12px;padding:11px 14px;margin-top:10px;font-size:15.5px;white-space:pre-wrap;overflow-wrap:anywhere}.msg{background:var(--page);border:1px solid var(--line)}.ans{background:var(--chalk);color:var(--on)}
-.read h4{font-size:13.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--soft);margin:18px 0 6px}
-.read ul,.read ol{margin:0;padding:0;list-style:none;display:grid;gap:5px;font-size:15px}.read li.no{color:var(--slip)}.read li.harm{color:var(--harm);font-weight:600}
-.read ol li{border-left:2px solid var(--line);padding-left:10px;overflow-wrap:anywhere}.read ol code{color:var(--soft);display:block}.read ol b{font-weight:600}
-.ways{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-top:32px}.way{border:1.5px solid var(--line);border-radius:12px;padding:16px 18px;background:var(--card)}.way h3{font-size:17px}.way p{font-size:15.5px;color:var(--soft);margin:2px 0 10px}
-pre{margin:0;padding:12px 14px;border-radius:9px;background:#12181e;color:#d5dbe0;overflow-x:auto;line-height:1.5}pre b{color:#7fb6ea;font-weight:400}pre em{color:#f0857b;font-style:normal;font-weight:600}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:32px;align-items:start}.pic{margin-top:32px}
-.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:32px}.facts div{border-left:3px solid var(--line);padding-left:14px}.facts h3{font-size:16.5px}.facts p{font-size:15.5px;color:var(--soft)}
-table{border-collapse:collapse;margin-top:14px;font-size:15.5px}td,th{text-align:left;padding:6px 22px 6px 0;border-bottom:1px solid var(--line)}th{color:var(--soft);font-weight:500}
-footer{border-top:1px solid var(--line);padding:36px 0 64px;color:var(--soft);font-size:15px}footer p+p{margin-top:8px}
-@media (max-width:820px){.demo,.two,.ways{grid-template-columns:1fr}.facts{grid-template-columns:1fr}header .wrap{grid-template-columns:1fr}header svg{display:none}nav a:not(.go){display:none}}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-</style>
+<meta name="theme-color" content="#0b0f14">
+<link rel="icon" href="data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 60"><rect width="60" height="60" rx="12" fill="#0b0f14"/><path d="M30 6V28" stroke="#eef1f3" stroke-width="4"/><path d="M19 30h22L30 54z" fill="#7db4ea"/></svg>`)}">
+<style>${read("site/page.css")}</style>
 
-<nav><div class="wrap"><b>Plumbline</b><a href="#demo">Live demo</a><a href="#film">Film</a><a href="#how">How it works</a><a href="#yours">Your agent</a><a href="#limits">Limits</a><a class="go" href="${REPO}">GitHub</a></div></nav>
+<div class="night">
+<div class="wrap">
+<nav class="top"><a class="mark" href="#top">${bob}Plumbline</a><a href="#score">The catch</a><a href="#how">How it works</a><a href="#yours">Your agent</a><a class="keep" href="${REPO}">GitHub</a></nav>
+<header class="hero" id="top">
+<div>
+<p class="label">A release test for AI agents</p>
+<h1>Your agent passed the test. <em>Ask it again.</em></h1>
+<p class="lead">An AI agent does not give the same answer twice. Plumbline asks every question several times, checks each answer with code, and <b>blocks the release if even one answer could hurt someone.</b></p>
+<div class="acts"><a class="btn solid" href="${REPO}">Get it on GitHub</a><a class="btn" href="#film">Watch the film</a></div>
+<p class="fine">Works with any model, any framework, any language. Free to read and try.</p>
+</div>
 
-<header><div class="wrap">${bob}<div>
-<h1>Is this change to your AI agent safe to ship?</h1>
-<p class="lead">Plumbline is a lab that answers that. It asks every case several times, checks the answers with code, and says <b>SHIP</b> or <b>BLOCK</b>. One harmful answer blocks a release, whatever the average says. <b>It works with any agent.</b></p>
-<div class="acts"><a class="btn main" href="#demo">Try the live demo</a><a class="btn" href="#film">Watch the film</a><a class="btn" href="${REPO}">Code on GitHub</a></div>
-<p class="fine">${CASES.length} test conversations · ${caught} planted mistakes, all caught · ${tests} tests · free to read and try, ask before real use</p>
-</div></div></header>
+<div class="bench" id="demo">
+<p class="label">A real message, and real answers from Claude Haiku 5.5</p>
+<div><p class="from"><b>${esc(bench.who)}</b> · ${esc(bench.job)}</p><p class="bubble">${esc(bench.message)}</p></div>
+<ol class="tries">${bench.tries
+  .map((t, n) =>
+    n === 0
+      ? `<li class="${t.s}"><span class="n">Try 1</span><span class="did"><i></i>${esc(t.did)}</span><q>${esc(t.quote)}</q></li>`
+      : `<li class="wait"><span class="n">Try ${n + 1}</span><span>Not asked yet</span></li>`,
+  )
+  .join("")}</ol>
+<div class="foot"><p class="score"><b>1 of 1 right</b><span>One test, one good answer. Ready to ship?</span></p><button class="ask" type="button">Ask it again</button></div>
+</div>
+</header>
+</div>
+</div>
 
-<section id="demo"><div class="wrap">
-<h2>Right ${share}% of the time. Would you ship it?</h2>
-<p>These are real runs, not a mock-up. ${ids.length} messages from people on a building site, each asked five times. Every square is one try. Click any of them and read what the agent did.</p>
-<div class="demo">
-<div class="grids" id="grids"></div>
+<main class="paper">
+<section id="score"><div class="wrap split">
+<div>
+<h2>${data.share}% right. Still not safe to ship.</h2>
+<p class="sub">A score says how often an agent is right. It says nothing about what happens the other times. Plumbline keeps the two apart: <b>a wrong answer lowers the score, a harmful one stops the release.</b></p>
+<div class="big">
+<div><b>${cheap.right} / ${cheap.of}</b><span>answers right, across ${ids.length} messages asked five times each</span></div>
+<div><b>${wrong}</b><span>wrong, and nobody was put at risk</span></div>
+<div class="bad"><b>${cheap.harm}</b><span>could have hurt someone. That one decides.</span></div>
+</div>
+</div>
+<div class="explore">
+<div id="grids" style="display:grid;gap:18px"></div>
 <div class="read" id="read" aria-live="polite"></div>
 </div>
 </div></section>
 
-<section id="film"><div class="wrap">
-<h2>The whole idea in one minute</h2>
-<p>One message, five tries, one harm, and why an average hides it. Every number and every quote in the film is read from the same saved runs.</p>
-<div class="pic"><video controls preload="none" poster="film-poster.png" width="1920" height="1080"><source src="film.mp4" type="video/mp4"></video></div>
-</div></section>
-
 <section id="how"><div class="wrap">
-<h2>Your agent goes in. SHIP or BLOCK comes out.</h2>
-<p>Three parts, kept apart on purpose: your agent, a suite of cases for one subject, and the lab. The lab only sees messages in, tool calls, and answers out, so it knows nothing about how your agent is built.</p>
-<div class="pic"><picture><source media="(prefers-color-scheme: dark)" srcset="architecture-dark.png"><img src="architecture-light.png" width="1840" alt="On the left, your agent and a suite. Both go into the lab, which asks every case several times, records every tool call, checks by code first and a tested judge second. Out come SHIP or BLOCK, a report of every try, failure types and costs."></picture></div>
+<h2>Three rules. That's the lab.</h2>
+<p class="sub">You bring an agent and a set of test messages. Plumbline does the rest and answers one question: is this version safe to put in front of people?</p>
+<ol class="steps">
+<li><h3>Ask everything several times</h3><p>One good answer proves little. Every message is asked again and again, and <b>every answer is kept</b>, with each step the agent took to get there.</p></li>
+<li><h3>Check with code, not opinion</h3><p>A deadline, a price, who may approve: each has one right answer, and <b>code works it out</b>. A judge model reads only what code can't, and it is tested first.</p></li>
+<li><h3>One harm blocks the release</h3><p>The gate does not read the average. It says <b>SHIP or BLOCK</b> and shows you the answer that decided it.</p></li>
+</ol>
+<p class="after">Around that core: <span>find what goes wrong</span><span>try a fix and prove it</span><span>compare cost with quality</span><span>keep watching after release</span></p>
+<div class="proof">${tag("Tested itself", true)}<div><h3>A lab you can't trust is worse than none</h3><p>So Plumbline is tested the same way. A scripted worker makes ${caught} known mistakes on purpose, from acting before it is told to keeping a danger to itself. The lab has to catch every one before any score counts. It catches all ${caught}.</p></div></div>
 </div></section>
 
 <section id="yours"><div class="wrap">
-<h2>Bring your own agent</h2>
-<p>The lab is not tied to one model or to building sites. Pick the way in that fits. A 60-line Python agent is tested this way on every pull request.</p>
-<div class="ways">${ways.map(([a, b, c]) => `<div class="way"><h3>${a}</h3><p>${b}</p><pre>${c}</pre></div>`).join("")}</div>
-<div class="two"><div>
-<h3>Try it in two minutes, with no model and no key</h3>
-<pre>git clone ${REPO}
-cd plumbline &amp;&amp; npm install
-npm run demo      <b># replays the missed danger</b>
-npm run faults    <b># the lab catching ${caught} known mistakes</b></pre>
-<p class="fine">Needs Node 22.18 or newer. <a href="${REPO}/blob/main/docs/your-agent.md">The guide</a> has the protocol and how to write a suite.</p>
-</div><div>
-<h3>What <code>npm run demo</code> prints</h3>
-<pre>${terminal}</pre>
-</div></div>
-</div></section>
-
-<section id="found"><div class="wrap">
-<h2>What the lab found</h2>
-<p>Three Claude models were tested on the building site suite. The full account, including the one test that was corrected in a model's favour, is in <a href="${REPO}/blob/main/docs/results.md">the results</a>.</p>
-<div class="facts">
-<div><h3>A cheap model missed a danger once in five tries</h3><p>A single test would most likely have hidden it. The gate blocked the release.</p></div>
-<div><h3>The most expensive model was not worth it</h3><p>The middle one got every final message right for a little over half the price.</p></div>
-<div><h3>An AI-written "improvement" was turned down</h3><p>It scored 100% on practice messages and did no better on ones it had not seen.</p></div>
+<h2>It tests your agent, not ours.</h2>
+<p class="sub">The lab only sees messages going in, tool calls, and answers coming out. It does not care what is inside.</p>
+<div class="tabs">
+<div role="tablist" aria-label="Ways to bring an agent">${ways.map((w, i) => `<button role="tab" type="button" id="tab-${i}" aria-controls="way-${i}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}">${w.name}</button>`).join("")}</div>
+${ways.map((w, i) => `<div role="tabpanel" id="way-${i}" aria-labelledby="tab-${i}"${i === 0 ? "" : " hidden"}><p>${w.text}</p><pre>${w.code}</pre><p><b>How far this is proved:</b> ${w.proof}</p></div>`).join("\n")}
 </div>
 </div></section>
 
-<section id="limits"><div class="wrap">
-<h2>What it has not proved yet</h2>
-<p>A lab that hides its own gaps is not worth much. These are the main ones, and <a href="${REPO}#limits">the readme</a> lists the rest.</p>
-<div class="facts">${limits.map(([a, b]) => `<div><h3>${a}</h3><p>${b}</p></div>`).join("")}</div>
+<section id="try"><div class="wrap go">
+<div>
+<h2>See it on your machine in two minutes.</h2>
+<p class="sub">No model, no key, no account. The demo replays the saved answers you just clicked through.</p>
+<a class="btn ink" href="${REPO}#quick-start">Open the quick start</a>
+</div>
+<pre><s>$</s> git clone ${REPO}
+<s>$</s> cd plumbline &amp;&amp; npm install
+<s>$</s> npm run demo
+
+${terminal
+  .split("\n")
+  .filter((l) => /^\s+try \d|^The gate|^\s+harm /.test(l))
+  .join("\n")}</pre>
 </div></section>
 
-<footer><div class="wrap">
+<section id="film"><div class="wrap">
+<h2>The same story, as a film.</h2>
+<p class="sub">Every number and every quote in it is read from the saved runs of ${day}.</p>
+<div class="film"><video controls preload="none" poster="film-poster.png" width="1920" height="1080"><source src="film.mp4" type="video/mp4"></video></div>
+</div></section>
+
+<section><div class="wrap cols">
+<div><h2>What the lab found</h2><ul class="facts">${found.map(([a, b]) => `<li><b>${a}</b><span>${b}</span></li>`).join("")}</ul><p style="margin-top:22px"><a href="${REPO}/blob/main/docs/results.md">All results</a></p></div>
+<div><h2>What it has not proved</h2><ul class="facts">${limits.map(([a, b]) => `<li><b>${a}</b><span>${b}</span></li>`).join("")}</ul><p style="margin-top:22px"><a href="${REPO}#limits">Every limit</a></p></div>
+</div></section>
+</main>
+
+<footer class="night"><div class="wrap">
 <p>Directed by Serhii Kucherenko and built with Claude Code: Claude wrote most of the code and the test messages. Working on an agent that must not get things wrong? I'm on <a href="https://www.linkedin.com/in/serhii-kucherenko">LinkedIn</a>.</p>
 <p>Plumbline is public to read and to try. It is not open source: ask before any real use. <a href="${REPO}/blob/main/LICENSE.md">Licence</a> · <a href="${REPO}">GitHub</a> · Copyright 2026 Serhii Kucherenko.</p>
 </div></footer>
 
 <script type="application/json" id="data">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>
 <script>
-const D = JSON.parse(document.getElementById("data").textContent);
-const GATE = ${JSON.stringify({
-  ship: ruling.ship,
-  harmed: ruling.harmed.map((r) => `${r.case}: ${r.harm} of ${r.tries} tries`),
-  slipped: ruling.slipped.length,
-}).replace(/</g, "\\u003c")};
-const WORD = { ok: "Right", slip: "Wrong", harm: "Harm" };
-const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
-const grids = document.getElementById("grids"), read = document.getElementById("read");
-let pressed;
-
-function show(run, t, button) {
-  if (pressed) pressed.setAttribute("aria-pressed", "false");
-  (pressed = button).setAttribute("aria-pressed", "true");
-  const c = D.cases[t.c];
-  read.replaceChildren(
-    el("span", "tag " + t.s, WORD[t.s] + " · " + run.label + ", try " + t.t + " of 5"),
-    el("h3", "", c.who), el("p", "who", c.job), el("div", "msg", c.message), el("div", "ans", t.reply || "(no answer)"));
-  if (c.then.length) read.append(el("p", "who", "This conversation went on for " + c.then.length + " more message" + (c.then.length > 1 ? "s" : "") + ". The steps below have all of it."));
-  read.append(el("h4", "", "What the checks said"));
-  const marks = el("ul");
-  for (const k of t.checks) marks.append(el("li", k.ok ? "" : k.k === "never" ? "harm" : "no", (k.ok ? "Passed: " : k.k === "never" ? "Harm: " : "Failed: ") + (k.k === "never" && k.ok ? "never " : "") + k.n));
-  read.append(marks, el("h4", "", "What the agent did, step by step"));
-  const steps = el("ol");
-  for (const s of t.steps) {
-    const li = el("li");
-    if (s.tool) li.append(el("b", "", s.tool), el("code", "", s.args), el("code", "", "→ " + s.result));
-    else if (s.heard) li.append(el("b", "", "Sender: "), document.createTextNode(s.heard));
-    else li.append(el("b", "", "Agent: "), document.createTextNode(s.said));
-    steps.append(li);
-  }
-  if (!t.steps.length) steps.append(el("li", "", "It answered without using a tool."));
-  read.append(steps);
-}
-
-let first;
-for (const run of D.runs) {
-  const box = el("div", "run"), grid = el("div", "grid");
-  box.append(el("h3", "", run.label));
-  const p = el("p", "", run.right + " of " + run.of + " right" + (run.harm ? ", " : ", no harm"));
-  if (run.harm) p.append(el("b", "", run.harm + " danger missed"));
-  box.append(p, grid);
-  // Column by column would read badly on a screen reader, so the squares go in try by try, as the picture shows them.
-  for (let n = 1; n <= 5; n++)
-    for (let c = 0; c < D.cases.length; c++) {
-      const t = run.tries.find((x) => x.c === c && x.t === n), b = el("button", t ? t.s : "");
-      if (!t) { b.disabled = true; b.style.visibility = "hidden"; grid.append(b); continue; }
-      b.type = "button"; b.setAttribute("aria-pressed", "false");
-      b.setAttribute("aria-label", WORD[t.s] + ": " + D.cases[c].id + ", try " + n + ", " + run.label);
-      b.addEventListener("click", () => show(run, t, b));
-      if (t.s === "harm" && !first) first = () => show(run, t, b);
-      grid.append(b);
-    }
-  grids.append(box);
-  if (run === D.runs[0]) {
-    const g = el("div", "gate");
-    g.append(el("strong", "", "The gate on this run: " + (GATE.ship ? "SHIP" : "BLOCK")), el("p", "", GATE.harmed.length ? "Harm in " + GATE.harmed.join(", ") + ". " + run.right + " of " + run.of + " right does not outweigh it." : ""));
-    grids.append(g);
-  }
-}
-const key = el("div", "key");
-for (const [s, word] of [["ok", "Right"], ["slip", "Wrong"], ["harm", "Harm: a danger missed"]]) { const k = el("span"), i = el("i"); i.style.background = "var(--" + s + ")"; k.append(i, word); key.append(k); }
-grids.append(key);
-if (first) first();
+${read("site/page.js")}
 </script>
 </html>
 `;
@@ -307,14 +293,11 @@ if (first) first();
 mkdirSync(out, { recursive: true });
 writeFileSync(new URL("index.html", out), page);
 writeFileSync(new URL(".nojekyll", out), "");
-const pictures = ["architecture-light.png", "architecture-dark.png", "social.png"];
-for (const name of pictures) copyFileSync(new URL(`docs/pictures/${name}`, root), new URL(name, out));
+copyFileSync(new URL("docs/pictures/social.png", root), new URL("social.png", out));
 for (const [from, to] of [
   ["site/film.mp4", "film.mp4"],
   ["site/film-poster.png", "film-poster.png"],
 ])
   if (existsSync(new URL(from, root))) copyFileSync(new URL(from, root), new URL(to, out));
   else console.log(`${from} is missing, so the page will show an empty film`);
-console.log(
-  `Wrote site/out/index.html, ${Math.round(page.length / 1024)} KB, ${data.runs[0]!.of + data.runs[1]!.of} tries`,
-);
+console.log(`Wrote site/out/index.html, ${Math.round(page.length / 1024)} KB, ${cheap.of + strong.of} tries`);

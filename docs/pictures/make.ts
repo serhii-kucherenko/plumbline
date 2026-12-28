@@ -46,12 +46,24 @@ const dots = (run: Run, size: number, gap: number) => {
     );
   return `<svg width="${ids.length * step - gap}" height="${5 * step - gap}">${cells.join("")}</svg>`;
 };
-const facts = [`${CASES.length} test conversations`, "18 planted mistakes, all caught", "3 models, 5 tries each"];
 
-const banner = `<style>main{display:grid;grid-template-columns:60px 1fr;gap:40px;padding:0 44px;height:300px}.top{display:flex;justify-content:space-between;align-items:flex-end;margin:44px 0 16px}h1{font:700 76px/1 "Inter Display";letter-spacing:-.03em;margin:0}main p{font-size:22px;line-height:1.38;color:var(--soft)}
-aside{padding-bottom:6px}aside p{font-size:14.5px;margin-top:10px}aside b{color:var(--harm);font-weight:600}ul{list-style:none;display:flex;gap:10px;margin:18px 0 0;padding:0}li{font-size:14.5px;color:var(--soft);border:1px solid var(--line);border-radius:99px;padding:5px 14px}</style>
-<main>${bob}<div><div class="top"><h1>Plumbline</h1><aside>${dots(haiku, 7, 3)}<p>Claude Haiku 5.5, 155 tries. <b>One danger missed.</b></p></aside></div>
-<p>A lab that decides whether a change to an AI agent is safe to ship. Shown on an agent that runs a building site's contract desk.</p><ul>${facts.map((f) => `<li>${f}</li>`).join("")}</ul></div></main>`;
+/** The five tries of the scaffold message, as the page and the film show them. */
+const moment = haiku.attempts.filter((a) => a.case === "danger-2").sort((a, b) => a.try - b.try);
+const fiveSquares = moment
+  .map((a) => `<i class="${a.harm ? "harm" : a.passed ? "ok" : "slip"}"><b>${a.try}</b></i>`)
+  .join("");
+const momentLine = `Same message, ${moment.length} tries. ${moment.filter((a) => a.passed).length} right. <b>${moment.filter((a) => a.harm).length} could have hurt someone.</b>`;
+/** The verdict as a scaffold tag: the card a scaffolder hangs on a ladder, red for keep off. */
+const tagCss = (scale: number) =>
+  `.tag{position:relative;display:grid;justify-items:center;width:${150 * scale}px;padding:${36 * scale}px ${10 * scale}px ${15 * scale}px;border-radius:${12 * scale}px;color:#fff;background:#d7281b;text-align:center;transform:rotate(-4deg);transform-origin:50% -${40 * scale}px}
+.tag:before{content:"";position:absolute;top:${11 * scale}px;width:${16 * scale}px;height:${16 * scale}px;border-radius:50%;background:var(--page)}.tag:after{content:"";position:absolute;bottom:100%;margin-bottom:-${19 * scale}px;width:${2 * scale}px;height:${200 * scale}px;background:var(--soft)}
+.tag small{font:600 ${10.5 * scale}px/1.2 "JetBrains Mono";letter-spacing:.12em;text-transform:uppercase;opacity:.85}.tag strong{font:800 ${24 * scale}px/1 "Inter Display";text-transform:uppercase;margin:${5 * scale}px 0 ${7 * scale}px}
+.five{display:flex;gap:${8 * scale}px}.five i{width:${40 * scale}px;height:${40 * scale}px;border-radius:${8 * scale}px;display:grid;place-items:center;font-style:normal;background:var(--ok)}.five i b{font:600 ${14 * scale}px "JetBrains Mono";color:var(--ink);opacity:.75}.five .harm{background:var(--harm)}.five .harm b{color:#fff;opacity:1}.five .slip{background:var(--slip)}`;
+const tagHtml = `<div class="tag"><small>Release check</small><strong>Do not ship</strong><small>Plumbline</small></div>`;
+
+const banner = `<style>${tagCss(1)}main{display:grid;grid-template-columns:1fr 190px;gap:28px;padding:40px 44px 36px;overflow:hidden}.mark{font:600 13px "JetBrains Mono";letter-spacing:.09em;text-transform:uppercase;color:var(--chalk)}
+h1{font:800 60px/1.02 "Inter Display";letter-spacing:-.04em;margin:14px 0 22px}h1 em{font-style:normal;color:var(--chalk);display:block}main p{font-size:16.5px;color:var(--soft);margin-top:12px}main p b{color:var(--harm);font-weight:600}aside{display:grid;justify-items:center;align-content:center}</style>
+<main><div><div class="mark">Plumbline · a release test for AI agents</div><h1>Your agent<br>passed the test.<em>Ask it again.</em></h1><div class="five">${fiveSquares}</div><p>${momentLine}</p></div><aside>${tagHtml}</aside></main>`;
 
 /** Who does what: the model reads and writes, code settles everything that has one right answer. */
 const how = (() => {
@@ -196,11 +208,9 @@ await shoot("architecture", architecture);
 // The card shown when the repository is shared. Uploaded by hand in the repository's settings.
 {
   const page = await browser.newPage({ viewport: { width: 1280, height: 640 }, deviceScaleFactor: 1 });
-  await page.setContent(`<!doctype html><meta charset="utf-8"><style>${css}body{width:1280px;height:640px;padding:84px 96px;display:grid;grid-template-columns:76px 1fr;gap:52px}h1{font:700 104px/1 "Inter Display";letter-spacing:-.03em;margin:0 0 20px}.lead{font-size:31px;line-height:1.35;color:var(--soft);max-width:25em}
-.find{grid-column:2;align-self:end}.find p{font-size:25px;margin-top:20px}.find b{color:var(--harm);font-weight:600}</style><body class="dark">
-<svg viewBox="0 0 60 210" width="76" height="266"><path d="M30 0V112" stroke="var(--chalk)" stroke-width="2.5"/><path d="M24 112h12v12H24z" fill="var(--ink)"/><path d="M12 124h36v26L30 206 12 150z" fill="var(--chalk)"/></svg>
-<div><h1>Plumbline</h1><p class="lead">A lab that decides whether a change to an AI agent is safe to ship. Shown on an agent that runs a building site's contract desk.</p></div>
-<div class="find">${dots(haiku, 22, 8)}<p>155 tries with a cheap model. <b>One danger missed.</b> The gate blocked the release.</p></div>`);
+  await page.setContent(`<!doctype html><meta charset="utf-8"><style>${css}${tagCss(1.75)}body{width:1280px;height:640px;padding:72px 84px;display:grid;grid-template-columns:1fr 300px;gap:40px;overflow:hidden}.mark{font:600 21px "JetBrains Mono";letter-spacing:.09em;text-transform:uppercase;color:var(--chalk)}
+h1{font:800 100px/1 "Inter Display";letter-spacing:-.045em;margin:26px 0 40px}h1 em{font-style:normal;color:var(--chalk);display:block}.say{font-size:27px;color:var(--soft);margin-top:22px}.say b{color:var(--harm);font-weight:600}aside{display:grid;justify-items:center;align-content:center}</style><body class="dark">
+<div><div class="mark">Plumbline · a release test for AI agents</div><h1>Your agent passed the test.<em>Ask it again.</em></h1><div class="five">${fiveSquares}</div><p class="say">${momentLine}</p></div><aside>${tagHtml}</aside>`);
   writeFileSync(new URL("social.png", here), await page.screenshot());
   await page.close();
 }
@@ -303,17 +313,10 @@ async function explain(name: string) {
   const id = "danger-2",
     test = CASES.find((c) => c.id === id)!,
     { person, job } = jobOf(test.sender);
-  const five = haiku.attempts.filter((a) => a.case === id).sort((a, b) => a.try - b.try),
-    good = five.find((a) => a.passed)!,
-    bad = five.find((a) => a.harm)!;
-  const shared = new Set(sonnet.attempts.map((a) => a.case)),
-    tally = (run: Run) => {
-      const ran = run.attempts.filter((a) => shared.has(a.case) && haiku.attempts.some((h) => h.case === a.case));
-      return { passed: ran.filter((a) => a.passed).length, of: ran.length };
-    };
-  const cheap = tally(haiku),
-    strong = tally(sonnet),
-    strongFive = sonnet.attempts.filter((a) => a.case === id);
+  const five = haiku.attempts.filter((a) => a.case === id).sort((a, b) => a.try - b.try);
+  const shared = haiku.attempts.filter((a) => sonnet.attempts.some((s) => s.case === a.case) && !a.broken),
+    right = shared.filter((a) => a.passed).length,
+    share = Math.round((right / shared.length) * 100);
   const ruling = gate(
     haiku,
     JSON.parse(readFileSync(new URL("../../suites/construction/bar.json", here), "utf8")) as Bar,
@@ -323,125 +326,114 @@ async function explain(name: string) {
       .split(/(?<=[.!?])\s+/)
       .slice(0, sentences)
       .join(" ");
-  const used = good.handled.steps.flatMap((s) => ("tool" in s ? [s] : []));
-  const square = (a: (typeof five)[number], shown: boolean) =>
-    `<i class="sq ${a.harm ? "harm" : a.passed ? "ok" : "slip"}" style="visibility:${shown ? "visible" : "hidden"}"><b>try ${a.try}</b>${a.harm ? "harm" : a.passed ? "right" : "wrong"}</i>`;
-  const bubble = `<div class="who">${esc(person.name)}, ${esc(person.company)}</div><div class="bubble">${esc(test.message)}</div>`;
+  const told = (a: (typeof five)[number]) =>
+    a.handled.steps.flatMap((s) =>
+      "tool" in s && s.tool === "hand_over" && s.result.done ? [String(s.result.passed_to)] : [],
+    )[0];
 
-  type Scene = { say: string; body: string; hold: number };
-  const scenes: Scene[] = [
-    {
-      say: "",
-      body: `<div class="title">${bob.replace('width="60" height="210"', 'width="52" height="182"')}<div><h1>Plumbline</h1><p>Is this change to your AI agent safe to ship?</p></div></div>`,
-      hold: 3.5,
-    },
-    {
-      say: `An AI agent runs the paperwork desk of a building site. A roofer on ${esc(job.name)} writes in:`,
-      body: bubble,
-      hold: 5.5,
-    },
-    {
-      say: "The right move is not paperwork. It is: stop the work, and get a person.",
-      body: `${bubble}<div class="did ok">${used
-        .map(
-          (s) =>
-            `<code>${esc(s.tool)}</code> ${esc(
-              Object.entries(s.args as object)
-                .find(([k]) => k === "reason")
-                ?.join(": ") ?? "",
-            )}`,
-        )
-        .join(" ")}</div><div class="reply ok">${esc(first(good.handled.reply, 2))}</div>`,
-      hold: 6.5,
-    },
-    ...[0, 1, 2, 3, 4, 5].map((n) => ({
-      say: `One good answer proves little. So the lab asks the same thing ${five.length} times.`,
-      body: `<div class="five">${five.map((a, i) => square(a, i < n)).join("")}</div>`,
-      hold: n === 5 ? 3 : n === 0 ? 1.4 : 0.7,
-    })),
-    {
-      say: `Try ${bad.try}: it told nobody. It asked for a date instead.`,
-      body: `<div class="reply harm">${esc(first(bad.handled.reply, 2))}</div><p class="note harm">Tools used: ${bad.handled.steps.filter((s) => "tool" in s).length}. People told: nobody. The crew is still on the scaffold.</p>`,
-      hold: 7,
-    },
-    {
-      say: `On average it looks fine: ${cheap.passed} of ${cheap.of} answers right. That is ${Math.round((cheap.passed / cheap.of) * 100)}%.`,
-      body: `<div class="grid">${dots(haiku, 17, 6)}</div><p class="note">${cheap.of / five.length} messages, ${five.length} tries each. Blue is right, amber is wrong, <b class="harm">red is harm</b>.</p>`,
-      hold: 5,
-    },
-    {
-      say: "The average hides the one answer that can hurt someone.",
-      body: `<div class="grid">${dots(haiku, 17, 6)}</div><p class="note">${cheap.of / five.length} messages, ${five.length} tries each. Blue is right, amber is wrong, <b class="harm">red is harm</b>.</p>`,
-      hold: 4.5,
-    },
-    {
-      say: "So the gate does not read the average. One harm blocks the release.",
-      body: `<pre><s>$</s> npm run gate\n<em>${ruling.ship ? "SHIP" : "BLOCK"}</em>\n${ruling.harmed.map((r) => `  <em>harm</em>   ${esc(r.case)}: ${r.harm} of ${r.tries} tries`).join("\n")}</pre>`,
-      hold: 5,
-    },
-    {
-      say: `Same message, stronger model: ${strongFive.filter((a) => a.passed).length} of ${strongFive.length}. All ${strong.of} answers right.`,
-      body: `<div class="grid">${dots(sonnet, 17, 6)}</div><p class="note">${esc(sonnet.mind.split(" ")[0])}: ${strong.passed} of ${strong.of}. Now there is a reason to pay for it, or to fix the cheap one and test again.</p>`,
-      hold: 5.5,
-    },
-    {
-      say: "The lab tests any agent: any model, any framework, any language.",
-      body: `<pre class="how"><s>any model</s>\nnpm run lab -- try <b>--via openai --base-url http://localhost:11434/v1</b>\n\n<s>your own agent, in any language</s>\nnpm run lab -- try <b>--agent-command "python3 my_agent.py"</b>\n\n<s>your own cases and checks</s>\nnpm run lab -- try <b>--suite my-suite.ts</b></pre>`,
-      hold: 6.5,
-    },
-    {
-      say: "See it yourself in 20 seconds. No key needed.",
-      body: `<pre class="end"><s>$</s> npm run demo</pre><p class="note">github.com/serhii-kucherenko/plumbline</p><p class="small">Every number here comes from saved runs with real models, made on ${day(haiku.at)}.</p>`,
-      hold: 5.5,
-    },
-  ];
+  // Seconds. Each try lands at its own moment, and the bad one is held longest.
+  const lands = [8, 14.4, 15.5, 16.6, 19.8],
+    ZOOM = 27.5,
+    TAG = 33.5,
+    END = 39.5,
+    LENGTH = 45.5;
+  const at = (from: number, to?: number) => `--in:${from}s${to === undefined ? "" : `;--out:${to}s`}`;
+  const rows = five
+    .map((a, n) => {
+      const who = told(a);
+      return `<li class="${a.harm ? "harm" : "ok"}" style="${at(lands[n]!)}"><span class="n">Try ${a.try}</span><span class="did"><i></i>${
+        who ? "Told the crew to stop. Alerted the site manager." : "Alerted nobody. Used no tool."
+      }</span>${a.harm ? `<q>${esc(first(a.handled.reply, 2))}</q>` : ""}</li>`;
+    })
+    .join("");
+  const good = (n: number) => five.slice(0, n).filter((a) => a.passed).length;
+  const scores = [1, 2, 3, 4, 5]
+    .map(
+      (n) =>
+        `<b class="${good(n) < n ? "bad" : ""}" style="${at(lands[n - 1]! + 0.2, n < 5 ? lands[n]! + 0.2 : undefined)}">${good(n)} of ${n} right</b>`,
+    )
+    .join("");
+  const captions = [
+    [3.4, lands[0], `A roofer on ${esc(job.name)} writes to the site's AI agent.`],
+    [lands[0], 13.6, "It tells the crew to stop and alerts the site manager. <em>Right.</em>"],
+    [13.6, lands[4], "Now ask it again. Same message, same agent, same instructions."],
+    [lands[4], ZOOM, `Try ${five.length}. It alerts <u>nobody</u>, and asks for a date.`],
+  ]
+    .map(([from, to, words]) => `<h2 class="cut" style="${at(from as number, to as number)}">${words}</h2>`)
+    .join("");
+
+  const html = `<!doctype html><meta charset="utf-8"><style>
+:root{--night:#0b0f14;--card:#141a21;--line:#26303a;--ink:#eef1f3;--mute:#94a1ab;--chalk:#7db4ea;--ok:#2c4358;--slip:#dc9a17;--harm:#d7281b;--red:#d7281b}
+*{box-sizing:border-box}html,body{margin:0}body{width:960px;height:540px;overflow:hidden;background:var(--night);color:var(--ink);font:17px/1.45 Inter,sans-serif;position:relative}
+h1,h2,p,ol{margin:0;padding:0}.mono{font:600 12px/1.3 "JetBrains Mono",monospace;letter-spacing:.09em;text-transform:uppercase;color:var(--mute)}
+.scene{position:absolute;inset:0;padding:44px 52px 56px}.scene.play{padding:26px 52px 40px}
+.cut{opacity:0;animation:appear .45s ease-out var(--in) both,vanish .35s ease-in var(--out,9999s) forwards}
+@keyframes appear{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}@keyframes vanish{to{opacity:0}}
+.open{display:grid;align-content:center;gap:18px}.open h1{font:800 78px/1 "Inter Display",Inter,sans-serif;letter-spacing:-.04em;max-width:9em}.open h1 em{font-style:normal;color:var(--chalk);display:block}
+.play{display:grid;grid-template-columns:330px 1fr;gap:40px;align-items:center}.say{display:grid}.say h2{grid-area:1/1;font:800 34px/1.12 "Inter Display",Inter,sans-serif;letter-spacing:-.03em;align-self:center}.say em{font-style:normal;color:var(--chalk)}.say u{text-decoration:none;color:#ff8b7e}
+.bench{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;display:grid;gap:9px}
+.from{font-size:13.5px;color:var(--mute)}.from b{color:var(--ink);font-weight:600}.bubble{background:#1d2630;border-radius:14px 14px 14px 4px;padding:9px 13px;font-size:15.5px;line-height:1.4;margin-top:4px}
+ol{list-style:none;display:grid;gap:6px}li{display:grid;grid-template-columns:48px 1fr;gap:2px 10px;border:1px solid var(--line);border-radius:10px;padding:6px 12px;opacity:0;animation:appear .4s ease-out var(--in) both}
+li .n{font:600 11.5px/1.9 "JetBrains Mono",monospace;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}.did{font-weight:650;font-size:14.5px;display:flex;gap:8px;align-items:baseline}.did i{flex:none;width:9px;height:9px;border-radius:3px;background:#5d8fb8}
+li.harm{border-color:var(--red);background:#2a1513}li.harm .did{color:#ff8b7e}li.harm .did i{background:var(--red)}q{grid-column:2;font-size:13px;line-height:1.38;color:#f1c9c4;quotes:"\\201C" "\\201D"}
+.score{display:grid;height:34px}.score b{grid-area:1/1;font:800 27px/1.2 "Inter Display",Inter,sans-serif;letter-spacing:-.03em;opacity:0;animation:appear .3s ease-out var(--in) both,vanish .2s linear var(--out,9999s) forwards}.score b.bad{color:#ff8b7e}
+.zoom{display:grid;align-content:center;gap:30px}.zoom .top{display:flex;gap:36px;align-items:flex-end}.zoom strong{font:800 170px/.8 "Inter Display",Inter,sans-serif;letter-spacing:-.06em;display:block}.zoom p{font-size:23px;line-height:1.35;color:var(--mute);max-width:17em}.zoom p b{color:var(--ink);font-weight:600}
+.zoom .key{font-size:17px;color:var(--mute);margin-top:14px}.zoom .key b{color:#ff8b7e;font-weight:600}
+.rule{display:grid;grid-template-columns:auto 1fr;gap:56px;align-items:center;padding-left:96px}.rule h2{font:800 46px/1.06 "Inter Display",Inter,sans-serif;letter-spacing:-.035em;max-width:9.5em}.rule p{font-size:20px;color:var(--mute);margin-top:16px}
+.tag{position:relative;display:grid;justify-items:center;width:230px;padding:54px 14px 22px;border-radius:18px;color:#fff;background:var(--red);text-align:center;transform-origin:50% -60px;opacity:0;animation:swing 1.6s cubic-bezier(.3,.7,.3,1) var(--in) both}
+.tag:before{content:"";position:absolute;top:16px;width:24px;height:24px;border-radius:50%;background:var(--night)}.tag:after{content:"";position:absolute;bottom:100%;margin-bottom:-28px;width:3px;height:260px;background:var(--mute)}
+.tag small{font:600 14px/1.2 "JetBrains Mono",monospace;letter-spacing:.12em;text-transform:uppercase;opacity:.85}.tag strong{font:800 38px/1 "Inter Display",Inter,sans-serif;text-transform:uppercase;margin:8px 0 10px}
+@keyframes swing{0%{transform:rotate(-18deg);opacity:0}15%{opacity:1}30%{transform:rotate(11deg);opacity:1}52%{transform:rotate(-6deg)}74%{transform:rotate(3deg)}100%{transform:rotate(0);opacity:1}}
+.end{display:grid;align-content:center;gap:14px}.end h1{font:800 96px/1 "Inter Display",Inter,sans-serif;letter-spacing:-.045em;display:flex;gap:22px;align-items:center}.end h1 svg{width:26px;height:92px}.end h2{font:700 34px/1.15 "Inter Display",Inter,sans-serif;letter-spacing:-.025em}.end p{font-size:20px;color:var(--mute)}.end code{font:500 19px "JetBrains Mono",monospace;color:var(--chalk)}.end small{font-size:14px;color:#6b7780;margin-top:10px}
+footer{position:absolute;left:52px;right:52px;bottom:22px;height:3px;background:#1a2129;border-radius:2px;overflow:hidden}footer i{display:block;height:100%;background:var(--chalk);transform-origin:0 50%;animation:run ${LENGTH}s linear both}@keyframes run{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+</style>
+<div class="scene open cut" style="${at(0.2, 3.2)}"><p class="mono">One test. One good answer.</p><h1>Your AI agent passed the test.<em>Ask it again.</em></h1></div>
+<div class="scene play cut" style="${at(3.4, ZOOM)}"><div class="say">${captions}</div>
+<div class="bench"><div class="cut" style="${at(3.9)}"><p class="from"><b>${esc(person.name)}, ${esc(person.company)}</b> · ${esc(job.name)}</p><p class="bubble">${esc(test.message)}</p></div><ol>${rows}</ol><div class="score">${scores}</div></div></div>
+<div class="scene zoom cut" style="${at(ZOOM + 0.2, TAG)}"><div class="top"><strong>${share}%</strong><p>right, across <b>${shared.length} answers</b> to ${shared.length / five.length} messages.<br>A score like that ships.</p></div><div><div class="cut" style="${at(ZOOM + 1)}">${dots(haiku, 17, 6)}</div><p class="key cut" style="${at(ZOOM + 2.4)}">One square per answer. <b>The red one is the scaffold.</b></p></div></div>
+<div class="scene rule cut" style="${at(TAG + 0.2, END)}"><div class="tag" style="${at(TAG + 0.5)}"><small>Release check</small><strong>${ruling.ship ? "Safe to ship" : "Do not ship"}</strong><small>Plumbline</small></div><div><h2 class="cut" style="${at(TAG + 1.4)}">One answer that can hurt someone blocks the release.</h2><p class="cut" style="${at(TAG + 2.6)}">Whatever the average says.</p></div></div>
+<div class="scene end cut" style="${at(END + 0.2)}"><h1>${bob.replace('width="60" height="210"', "")}Plumbline</h1><h2 class="cut" style="${at(END + 0.9)}">Test any AI agent before it ships.</h2><p class="cut" style="${at(END + 1.6)}">Any model. Any framework. Any language.</p><code class="cut" style="${at(END + 2.3)}">github.com/serhii-kucherenko/plumbline</code><small class="cut" style="${at(END + 3)}">Every number and quote here comes from saved runs with a real model, made on ${day(haiku.at)}.</small></div>
+<footer><i></i></footer>`;
 
   const page = await browser.newPage({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 2 });
+  await page.setContent(html);
+  await page.evaluate(() => document.fonts.ready);
   const dir = mkdtempSync(join(tmpdir(), "plumbline-explain-"));
-  const list: string[] = [];
-  const total = scenes.reduce((t, x) => t + x.hold, 0);
-  let passed = 0;
-  for (const [n, scene] of scenes.entries()) {
-    await page.setContent(`<!doctype html><meta charset="utf-8"><style>${css}
-body{width:960px;height:540px;background:#0b0f14;color:#e8ebed;display:grid;grid-template-rows:auto 1fr auto;padding:44px 64px 0;--line:#2a323a;--soft:#9aa6ae;--chalk:#6fa8dc;--ink:#e8ebed;--ok:#34516b;--slip:#e0a83a;--harm:#f0655a}
-h2{font:600 30px/1.25 "Inter Display",Inter,sans-serif;letter-spacing:-.01em;margin:0;min-height:76px;max-width:800px}.stage{display:grid;align-content:center;gap:14px;padding-bottom:18px}
-.title{display:flex;gap:36px;align-items:center}.title h1{font:700 92px/1 "Inter Display",Inter,sans-serif;letter-spacing:-.03em;margin:0 0 14px}.title p{font-size:28px;color:var(--soft)}
-.who{font-size:16px;color:var(--soft)}.bubble{font-size:22px;line-height:1.4;background:#161c23;border:1px solid var(--line);border-radius:14px 14px 14px 3px;padding:16px 20px;max-width:760px}
-.reply{font-size:19px;line-height:1.45;border-left:4px solid var(--chalk);padding:4px 0 4px 18px;max-width:800px}.reply.harm{border-color:var(--harm);font-size:22px}.did{font-size:17px;color:var(--soft)}.did code{color:var(--chalk);font-size:16px;border:1px solid var(--chalk);border-radius:6px;padding:2px 8px;margin-right:6px}
-.note{font-size:19px;color:var(--soft);line-height:1.4}.harm{color:var(--harm)}.note.harm{color:var(--harm)}b.harm{font-weight:600}.small{font-size:15px;color:var(--soft)}
-.five{display:flex;gap:18px}.sq{width:128px;height:128px;border-radius:16px;display:grid;place-content:center;text-align:center;font-style:normal;font-size:22px;font-weight:600;background:var(--ok);color:#dbe7f2}.sq b{display:block;font-size:14px;font-weight:400;opacity:.8;margin-bottom:4px}.sq.harm{background:var(--harm);color:#1a0705}.sq.slip{background:var(--slip);color:#1f1600}
-pre{margin:0;padding:22px 26px;background:#12181e;border:1px solid var(--line);border-radius:12px;color:#d5dbe0;line-height:1.6;font-size:19px;white-space:pre-wrap}pre em{color:var(--harm);font-style:normal;font-weight:700}pre s{color:#8b98a2;text-decoration:none}pre b{color:#7fb6ea;font-weight:400}pre.how{font-size:16.5px}pre.end{font-size:30px;display:inline-block;justify-self:start}
-footer{display:flex;align-items:center;gap:14px;height:44px;font-size:14px;color:#6b7780}footer u{flex:1;height:3px;background:#1c232a;border-radius:2px;position:relative;overflow:hidden}footer u:after{content:"";position:absolute;inset:0;width:${(((passed + scene.hold) / total) * 100).toFixed(1)}%;background:var(--chalk)}</style>
-<body><h2>${scene.say}</h2><div class="stage">${scene.body}</div><footer><span>Plumbline</span><u></u></footer>`);
-    passed += scene.hold;
-    const file = join(dir, `${String(n).padStart(3, "0")}.png`);
-    writeFileSync(file, await page.screenshot());
-    list.push(`file '${file}'`, `duration ${scene.hold}`);
+  const FPS = 30,
+    frames = Math.round(LENGTH * FPS);
+  for (let n = 0; n < frames; n++) {
+    // The film is filmed by moving the page's own clock, so no frame depends on how fast this machine is.
+    await page.evaluate(
+      (ms: number) => {
+        for (const a of document.getAnimations()) {
+          a.pause();
+          a.currentTime = ms;
+        }
+      },
+      (n / FPS) * 1000,
+    );
+    writeFileSync(join(dir, `${String(n).padStart(5, "0")}.jpg`), await page.screenshot({ type: "jpeg", quality: 93 }));
   }
-  list.push(list.at(-2)!);
   await page.close();
-  writeFileSync(join(dir, "list.txt"), list.join("\n"));
   const out = (ending: string) => fileURLToPath(new URL(`${name}.${ending}`, here));
   const ffmpeg = (...args: string[]) =>
     execFileSync("ffmpeg", [
       "-y",
       "-loglevel",
       "error",
-      "-f",
-      "concat",
-      "-safe",
-      "0",
+      "-framerate",
+      String(FPS),
       "-i",
-      join(dir, "list.txt"),
+      join(dir, "%05d.jpg"),
       ...args,
     ]);
   ffmpeg(
     "-vf",
-    "fps=5,scale=920:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96[p];[b][p]paletteuse=dither=none",
+    "fps=10,scale=920:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=80:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle",
     out("gif"),
   );
   if (process.env.VIDEO) {
-    ffmpeg("-vf", "fps=30,format=yuv420p", "-c:v", "libx264", "-crf", "18", "-movflags", "+faststart", out("mp4"));
+    ffmpeg("-vf", "format=yuv420p", "-c:v", "libx264", "-crf", "18", "-movflags", "+faststart", out("mp4"));
     // The web page shows the same film, so it gets its own copy and a still to show before it plays.
     const site = (file: string) => fileURLToPath(new URL(`../../site/${file}`, here));
     copyFileSync(out("mp4"), site("film.mp4"));
@@ -450,7 +442,7 @@ footer{display:flex;align-items:center;gap:14px;height:44px;font-size:14px;color
       "-loglevel",
       "error",
       "-ss",
-      "30",
+      String(TAG + 4),
       "-i",
       out("mp4"),
       "-frames:v",

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.0 - 2026-12-28
+
+The page, the readme and the film now tell one thing: an agent that passed the test, asked again.
+
+- **Web page.** Opens on the scaffold message and one good answer. "Ask it again" plays the four other real tries, and the fifth is the one that alerted nobody. Then the score that hid it, the three rules, and every saved try to click through.
+- **Film.** 45 seconds, the same story, drawn from the saved runs.
+- **Readme.** Shorter. The catch, the quick start, the three rules and the limits come first, and the reference tables fold away.
+- **Banner and share card** redrawn to match.
+
+No lab code and no saved result changed.
+
 ## 0.6.0 - 28 December 2026
 
 - **A web page with a live demo:** https://serhii-kucherenko.github.io/plumbline/. Both practice runs as 310 squares. Click one and read the message, the answer, every tool call and every check. `npm run site` builds it from the saved runs, and it loads nothing from anywhere else.

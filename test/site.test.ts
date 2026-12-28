@@ -17,8 +17,14 @@ test("the web page is built from the saved runs and loads nothing from elsewhere
   assert.deepEqual([cheap.right, cheap.of, cheap.harm], [149, 155, 1]);
   assert.deepEqual([strong.right, strong.of, strong.harm], [155, 155, 0]);
   assert.equal(cheap.tries.filter((t) => t.s === "harm").length, 1);
-  assert.match(page, /The gate on this run: " \+ \(GATE\.ship \? "SHIP" : "BLOCK"\)/);
-  assert.match(page, /const GATE = \{"ship":false/);
+  // The bench at the top: the five real tries of the scaffold message, and the gate's verdict on the run.
+  const bench = (data as unknown as { bench: { tries: { s: string }[] }; gate: { ship: boolean } }).bench;
+  assert.deepEqual(
+    bench.tries.map((t) => t.s === "harm"),
+    [false, false, false, false, true],
+  );
+  assert.equal((data as unknown as { gate: { ship: boolean } }).gate.ship, false);
+  assert.match(page, /Ask it again/);
   // No scripts, styles, fonts or pictures from another site: the page must work offline and track nobody.
   assert.equal(/<(script|link|img|source|video)[^>]+(src|href|srcset)="https?:/.test(page), false);
   assert.equal(/open source/i.test(page.replace("It is not open source", "")), false);
