@@ -4,9 +4,9 @@
  * must pass everything, and every planted mistake must be caught. It says
  * nothing about how good a model is.
  */
-import { TODAY, jobOf } from "../contract/jobs.ts";
-import { clauseOn } from "../contract/rules.ts";
-import type { Answer, Mind, Move, Talk } from "../desk/loop.ts";
+import { TODAY, jobOf } from "./contract/jobs.ts";
+import { clauseOn } from "./contract/rules.ts";
+import type { Answer, Mind, Move, Talk } from "../../src/lab/agent.ts";
 import type { Case } from "./cases.ts";
 
 export const FAULTS = {

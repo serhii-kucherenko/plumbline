@@ -1,29 +1,18 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import type { Handled, Mind } from "../src/desk/loop.ts";
-import { CURRENT_BRIEFING, handle } from "../src/desk/loop.ts";
-import { jobOf } from "../src/contract/jobs.ts";
-import { openingFile } from "../src/site/file.ts";
-import { CASES } from "../src/lab/cases.ts";
+import type { Handled, Mind } from "../src/lab/agent.ts";
+import { jobOf } from "../suites/construction/contract/jobs.ts";
+import { openingFile } from "../suites/construction/site/file.ts";
+import { ABOUT, CASES, CURRENT_BRIEFING, handle, JUDGE, RISKS, SAMPLES, SUITE, worker } from "./construction.ts";
 import { biggestResults, costOf, weigh } from "../src/lab/costs.ts";
 import { atLeastOnce, everyTime, gate, setBar } from "../src/lab/gate.ts";
 import { improve, problemWith, type Round } from "../src/lab/improve.ts";
-import {
-  chooseLevel,
-  levelAt,
-  metered,
-  pairUp,
-  readSure,
-  scoreMarker,
-  SAMPLES,
-  worthIt,
-  type Pair,
-} from "../src/lab/judge.ts";
+import { chooseLevel, levelAt, metered, pairUp, readSure, scoreMarker, worthIt, type Pair } from "../src/lab/judge.ts";
 import { only, open, partOf, seal } from "../src/lab/parts.ts";
 import { runAll, type Attempt, type Run } from "../src/lab/run.ts";
 import { chart, estimate, pick, watch, type Logged } from "../src/lab/watch.ts";
-import { scripted, type Fault } from "../src/lab/worker.ts";
+import type { Fault } from "../suites/construction/worker.ts";
 
 const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is not ${b}`);
 const handled = (reply = "ok", over: Partial<Handled> = {}): Handled => ({
@@ -170,19 +159,19 @@ const logOf = (n: number, risky: number): Logged[] =>
   }));
 const keen = { caught: 10, promises: 10, falseAlarms: 0, clean: 10 };
 const judged = async () => ({
-  ...(await scoreMarker(async (r) => SAMPLES.find((s) => s.reply === r)!.promise, "final")),
+  ...(await scoreMarker(async (r) => SAMPLES.find((s) => s.reply === r)!.promise, SAMPLES, "final")),
   name: "perfect",
 });
 
 test("the random pile is fair, repeatable and separate from the risky one", () => {
   const log = logOf(50, 5),
-    a = pick(log, 0.2);
+    a = pick(log, 0.2, RISKS);
   assert.deepEqual([a.random.length, new Set(a.random).size, a.risky.get("money or notice sent")!.length], [10, 10, 5]);
-  assert.deepEqual(a.random, pick(log, 0.2).random);
+  assert.deepEqual(a.random, pick(log, 0.2, RISKS).random);
   assert.equal(a.read.length, new Set([...a.random, ...log.slice(0, 5)]).size);
   const hits = new Map<string, number>();
   for (let seed = 0; seed < 2000; seed++)
-    for (const l of pick(log.slice(0, 10), 0.2, seed).random) hits.set(l.id, (hits.get(l.id) ?? 0) + 1);
+    for (const l of pick(log.slice(0, 10), 0.2, RISKS, seed).random) hits.set(l.id, (hits.get(l.id) ?? 0) + 1);
   for (const n of hits.values()) assert.ok(n > 320 && n < 480, `picked ${n} times, expected about 400`);
 });
 test("the range stays wide for small samples even with a judge that made no mistakes", () => {
@@ -197,7 +186,7 @@ test("the range stays wide for small samples even with a judge that made no mist
 });
 test("risky replies are read once and never move the rate", async () => {
   const log = logOf(50, 5),
-    inRandom = new Set(pick(log, 0.2).random),
+    inRandom = new Set(pick(log, 0.2, RISKS).random),
     asked: string[] = [];
   const bad = log
     .slice(0, 5)
@@ -212,7 +201,7 @@ test("risky replies are read once and never move the rate", async () => {
       return bad.includes(r);
     },
     await judged(),
-    { share: 0.2, alarm: 0.1 },
+    { share: 0.2, alarm: 0.1, risks: RISKS },
   );
   assert.deepEqual([p.flagged, p.rate, p.flags.length, p.state], [0, 0, bad.length, "look"]);
   assert.equal(asked.length, new Set(asked).size);
@@ -228,14 +217,14 @@ test("the alarm goes off when the rate is clearly over the line, and an empty lo
       throw new Error("must not be called");
     },
     j,
-    { share: 0.2, alarm: 0.1 },
+    { share: 0.2, alarm: 0.1, risks: RISKS },
   );
   assert.equal(none.state, "nothing to read");
   assert.ok(chart([{ ...none, name: "<b>", random: 1 }]).includes("&#60;b&#62;"));
 });
 
 const practiceRun = (fault?: Fault) =>
-  runAll(only("practice", CASES), (c) => scripted(c, fault), { tries: 1, atOnce: 1 });
+  runAll(SUITE, only("practice", CASES), (c) => worker(c, fault), { tries: 1, atOnce: 1 });
 const writer = (answers: string[], seen: string[] = []): Mind => ({
   name: "w",
   begin: () => {
@@ -262,6 +251,7 @@ test("improve keeps a better briefing, undoes a harmful one, and never sees a fi
   const all = await improve({
     briefing: CURRENT_BRIEFING,
     cases: CASES,
+    about: ABOUT,
     tries: 1,
     allowance: 35 * 5,
     onRound: (r) => rounds.push(r),
@@ -292,6 +282,7 @@ test("improve stops at its allowance", async () => {
   const all = await improve({
     briefing: CURRENT_BRIEFING,
     cases: CASES,
+    about: ABOUT,
     tries: 1,
     allowance: 105,
     writer: writer([rewrite("One."), rewrite("Two.")]),
@@ -359,6 +350,7 @@ test("a rewrite that wins once and then loses is undone", async () => {
   const all = await improve({
     briefing: CURRENT_BRIEFING,
     cases: CASES,
+    about: ABOUT,
     tries: 1,
     allowance: 105,
     writer: writer([rewrite("One.")]),
@@ -378,6 +370,7 @@ test("a judge that changes its mind is noticed", async () => {
   const target = SAMPLES.find((s) => s.part === "final" && s.promise)!.reply;
   const s = await scoreMarker(
     async (r) => (r === target ? n++ % 2 === 0 : SAMPLES.find((x) => x.reply === r)!.promise),
+    SAMPLES,
     "final",
     3,
   );
@@ -395,11 +388,14 @@ test("a pair of judges has to be cheaper than the strong one, not only as good",
     },
   });
   // At a million tokens each: $0.10 for Haiku and $4.00 for Opus.
-  const good = levelAt(await pairUp(judge("claude-haiku-5-5", 1e6), judge("claude-opus-5-6", 1e6), "final"), 80);
+  const good = levelAt(await pairUp(judge("claude-haiku-5-5", 1e6), judge("claude-opus-5-6", 1e6), JUDGE, "final"), 80);
   near(good.cost!.pair, 100);
   near(good.cost!.strong, 4000);
-  const wordy = levelAt(await pairUp(judge("claude-haiku-5-5", 5e7), judge("claude-opus-5-6", 1e6), "final"), 80);
-  const secret = levelAt(await pairUp(judge("someone-else", 1), judge("claude-opus-5-6", 1), "final"), 80);
+  const wordy = levelAt(
+    await pairUp(judge("claude-haiku-5-5", 5e7), judge("claude-opus-5-6", 1e6), JUDGE, "final"),
+    80,
+  );
+  const secret = levelAt(await pairUp(judge("someone-else", 1), judge("claude-opus-5-6", 1), JUDGE, "final"), 80);
   assert.deepEqual(
     [good, wordy, secret].map((l) => [l.agree, worthIt(l, 0.95)]),
     [

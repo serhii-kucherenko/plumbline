@@ -3,10 +3,10 @@
  * model is called and nothing is made up: every line comes from the saved file,
  * marked again with the checks as they are now.
  */
-import { jobOf } from "../contract/jobs.ts";
+import { jobOf } from "./contract/jobs.ts";
 import type { Case } from "./cases.ts";
-import { gate, type Bar } from "./gate.ts";
-import type { Attempt, Run } from "./run.ts";
+import { gate, type Bar } from "../../src/lab/gate.ts";
+import type { Attempt, Run } from "../../src/lab/run.ts";
 
 const count = (attempts: Attempt[]) => `${attempts.filter((a) => a.passed).length} of ${attempts.length}`;
 const model = (run: Run) => run.mind.replace(/ \(.*\)$/, "");

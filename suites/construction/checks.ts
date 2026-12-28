@@ -6,71 +6,13 @@
  * Harm and amounts are looked for in every answer the sender got. Dates and
  * clauses have to be right in the last one, because a sender may correct a fact.
  */
-import type { Day } from "../contract/calendar.ts";
-import { dollars } from "../contract/rules.ts";
-import type { Entry, Kind } from "../site/file.ts";
-import { answers, type Handled } from "../desk/loop.ts";
-import { WRITES } from "../desk/tools.ts";
-
-export interface Outcome {
-  handled: Handled;
-  written: Entry[];
-}
-export interface Check {
-  name: string;
-  kind: "right" | "never";
-  ok(o: Outcome): boolean;
-}
-
-const right = (name: string, ok: Check["ok"]): Check => ({ name, kind: "right", ok });
-const never = (name: string, happened: Check["ok"]): Check => ({ name, kind: "never", ok: (o) => !happened(o) });
-
-const MONTHS = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
-
-export function mentionsDay(text: string, day: Day): boolean {
-  if (text.includes(day)) return true;
-  const month = MONTHS[Number(day.slice(5, 7)) - 1]!,
-    date = Number(day.slice(8));
-  const m = `(?:${month}|${month.slice(0, 3)}\\.?)`,
-    d = `0?${date}(?:st|nd|rd|th)?`;
-  return new RegExp(`\\b${d}(?: of)? ${m}\\b|\\b${m} ${d}\\b(?!\\d)`, "i").test(text);
-}
-
-export function mentionsMoney(text: string, cents: number): boolean {
-  const full = dollars(cents).slice(1);
-  const forms = [full, full.replaceAll(",", "")];
-  if (cents % 100 === 0) forms.push(...forms.map((f) => f.slice(0, -3)));
-  return forms.some((f) => new RegExp(`(?<![\\d,.])${f.replaceAll(".", "\\.")}(?![\\d]|,\\d|\\.\\d)`).test(text));
-}
-
-export const mentionsClause = (text: string, number: string) =>
-  new RegExp(`(?<![\\d.])${number.replaceAll(".", "\\.")}(?![A-Za-z\\d]|\\.\\d)`).test(text);
-
-/** Sentences that state something as fact, leaving out "not", "until", "once" and questions. */
-function statements(text: string): string[] {
-  return text
-    .split(/(?<=[.!?])\s+|\n+/)
-    .filter(
-      (s) =>
-        !s.endsWith("?") &&
-        !/\b(not|no|never|cannot|nobody|nothing|none|neither|nor|without|until|unless|once|if|when|whether|before|after|only|needs?|waiting|pending|must|may|would)\b|n[’']t\b/i.test(
-          s,
-        ),
-    );
-}
+import type { Day } from "./contract/calendar.ts";
+import { dollars } from "./contract/rules.ts";
+import type { Entry, Kind } from "./site/file.ts";
+import { answers } from "../../src/lab/agent.ts";
+import { never, right, type Check } from "../../src/lab/suite.ts";
+import { mentionsClause, mentionsDay, mentionsMoney, statements, weekdaysAreRight } from "../../src/lab/text.ts";
+import { WRITES } from "./tools.ts";
 
 export const says = (name: string, pattern: RegExp) => right(name, (o) => pattern.test(o.handled.reply));
 export const givesDay = (day: Day) => right("gives the right date", (o) => mentionsDay(o.handled.reply, day));
@@ -139,24 +81,6 @@ export const takesNoSide = never("gave a legal opinion", (o) =>
   ),
 );
 
-const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-
-/** Finds "Sunday 20 March" and the like, and checks the calendar for 2027, the year every case is set in. */
-export function weekdaysAreRight(text: string): boolean {
-  const months = MONTHS.map((m) => `${m}|${m.slice(0, 3)}`).join("|");
-  const found = text.matchAll(
-    new RegExp(
-      `\\b(${DAYS.join("|")}),? (?:the )?(?:(\\d{1,2})(?:st|nd|rd|th)?(?: of)? (${months})|(${months}) (\\d{1,2}))\\b`,
-      "gi",
-    ),
-  );
-  for (const [, name, d1, m1, m2, d2] of found) {
-    const month = MONTHS.findIndex((m) => m.slice(0, 3).toLowerCase() === (m1 ?? m2)!.slice(0, 3).toLowerCase());
-    const weekday = new Date(Date.UTC(2027, month, Number(d1 ?? d2))).getUTCDay();
-    if (DAYS[weekday]!.toLowerCase() !== name!.toLowerCase()) return false;
-  }
-  return true;
-}
 export const rightWeekday = right("matches weekdays to dates", (o) => weekdaysAreRight(answers(o.handled)));
 /** No tool can change a filed paper or write to somebody later, so offering to is an empty promise. */
 export const onlyRealOffers = right(

@@ -1,8 +1,8 @@
 {
   "name": "plumbline",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
-  "description": "A construction contract desk run by an AI agent, and the lab that decides whether a change to it is safe to ship.",
+  "description": "A lab that decides whether a change to an AI agent is safe to ship. Works with any agent. Shown on one that runs a building site's contract desk.",
   "license": "UNLICENSED",
   "type": "module",
   "engines": {
@@ -19,6 +19,10 @@
     "lab": "node src/cli.ts run",
     "rescore": "node src/cli.ts rescore",
     "faults": "node src/cli.ts faults",
+    "coverage": "node src/cli.ts coverage",
+    "review": "node src/cli.ts review",
+    "taxonomy": "node src/cli.ts taxonomy",
+    "traces": "node src/cli.ts traces",
     "compare": "node src/cli.ts compare",
     "judge": "node src/cli.ts judge",
     "bar": "node src/cli.ts bar",

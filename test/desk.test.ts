@@ -3,11 +3,12 @@ import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { jobOf } from "../src/contract/jobs.ts";
-import { claudeCli, readMove } from "../src/desk/claude-cli.ts";
-import { handle, type Mind } from "../src/desk/loop.ts";
-import { use } from "../src/desk/tools.ts";
-import { openingFile } from "../src/site/file.ts";
+import { jobOf } from "../suites/construction/contract/jobs.ts";
+import { claudeCli, readMove } from "../src/models/claude-code.ts";
+import type { Mind } from "../src/lab/agent.ts";
+import { handle } from "./construction.ts";
+import { use } from "../suites/construction/tools.ts";
+import { openingFile } from "../suites/construction/site/file.ts";
 
 const desk = (who: string) => ({ ...jobOf(who), file: openingFile() });
 const problem = (r: ReturnType<typeof use>) => (r.done ? "none" : r.problem);

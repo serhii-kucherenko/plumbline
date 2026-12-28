@@ -1,0 +1,35 @@
+name: The lab could not run my agent or model
+description: A command failed, or an agent or model could not be plugged in.
+labels: ["agents"]
+body:
+  - type: textarea
+    id: command
+    attributes:
+      label: The command
+      description: Leave out keys and anything private.
+      render: bash
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: What it printed
+      render: text
+    validations:
+      required: true
+  - type: dropdown
+    id: way
+    attributes:
+      label: How the agent is plugged in
+      options:
+        - A model, with --via api
+        - A model, with --via claude
+        - A model, with --via openai
+        - My own program, with --agent-command
+        - My own module, with --agent-module
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Node version and operating system

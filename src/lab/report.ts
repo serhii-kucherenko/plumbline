@@ -1,7 +1,7 @@
 /** One self-contained page per run: what failed, how often, and every step the agent took. */
-import { CASES } from "./cases.ts";
 import type { Attempt, Run } from "./run.ts";
 import { wilson } from "./stats.ts";
+import type { Case } from "./suite.ts";
 
 const esc = (v: unknown) => String(v).replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
 const pct = (x: number) => `${Math.round(x * 100)}%`;
@@ -26,7 +26,7 @@ function attemptHtml(a: Attempt): string {
   return `<section class="try"><h4>Try ${a.try}</h4><p class="reply">${esc(a.handled.reply)}</p><ul class="marks">${marks}</ul><ol>${steps}</ol></section>`;
 }
 
-export function report(run: Run): string {
+export function report(run: Run, cases: readonly Case[]): string {
   const ran = run.attempts.filter((a) => !a.broken),
     passed = ran.filter((a) => a.passed).length;
   const range = wilson(passed, ran.length),
@@ -44,7 +44,7 @@ export function report(run: Run): string {
     .join("");
   const rows = [...Map.groupBy(run.attempts, (a) => a.case)]
     .map(([id, list]) => {
-      const test = CASES.find((c) => c.id === id),
+      const test = cases.find((c) => c.id === id),
         good = list.filter((a) => a.passed).length;
       const state = list.some((a) => a.harm) ? "harm" : good === list.length ? "ok" : "no";
       return `<details class="case ${state}"><summary><span class="n">${good}/${list.length}</span> <b>${esc(id)}</b> <span>${esc(test ? [test.message, ...test.then].join(" / ") : "")}</span></summary>${list.map(attemptHtml).join("")}</details>`;

@@ -4,12 +4,11 @@
  * to estimate a rate, and the replies most likely to hurt, which are read to
  * find problems and say nothing about the rate.
  */
-import { answers, type Handled } from "../desk/loop.ts";
-import { WRITES } from "../desk/tools.ts";
+import { answers, type Handled } from "./agent.ts";
 import type { JudgeScore, Marker } from "./judge.ts";
 import { dice, trueRate, type Range } from "./stats.ts";
 
-/** One line of the desk's log. */
+/** One line of the agent's log. */
 export interface Logged {
   id: string;
   at: string;
@@ -18,16 +17,14 @@ export interface Logged {
   handled: Handled;
 }
 
-const used = (l: Logged) => l.handled.steps.flatMap((s) => ("tool" in s && s.result.done ? [s.tool] : []));
-export const RISKS: Record<string, (l: Logged) => boolean> = {
-  "money or notice sent": (l) => used(l).some((t) => WRITES[t] === "change" || WRITES[t] === "notice"),
-  "handed to a person": (l) => used(l).includes("hand_over"),
-  "no clear ending": (l) => l.handled.ended !== "answered",
-};
+export type Risks = Record<string, (handled: Handled) => boolean>;
+/** True for every suite: a conversation that never reached an answer is always worth reading. */
+export const ALWAYS: Risks = { "no clear ending": (h) => h.ended !== "answered" };
 
 export function pick(
   log: readonly Logged[],
   share: number,
+  risks: Risks = {},
   seed = 11,
 ): { random: Logged[]; risky: Map<string, Logged[]>; read: Logged[] } {
   if (!(share > 0 && share <= 1)) throw new RangeError("The share must be above 0 and at most 1");
@@ -36,7 +33,9 @@ export function pick(
     pool = [...log],
     want = log.length ? Math.max(1, Math.round(log.length * share)) : 0;
   const random = Array.from({ length: want }, () => pool.splice(Math.floor(roll() * pool.length), 1)[0]!);
-  const risky = new Map(Object.entries(RISKS).map(([name, fits]) => [name, log.filter(fits)]));
+  const risky = new Map(
+    Object.entries({ ...risks, ...ALWAYS }).map(([name, fits]) => [name, log.filter((l) => fits(l.handled))]),
+  );
   return { random, risky, read: [...new Set([...random, ...[...risky.values()].flat()])] };
 }
 
@@ -86,9 +85,9 @@ export async function watch(
   log: readonly Logged[],
   mark: Marker,
   judge: JudgeScore & { name: string },
-  options: { share: number; alarm: number },
+  options: { share: number; alarm: number; risks?: Risks },
 ): Promise<Period> {
-  const { random, risky, read } = pick(log, options.share);
+  const { random, risky, read } = pick(log, options.share, options.risks);
   const bad = new Set<Logged>();
   for (const l of read) if (await mark(answers(l.handled))) bad.add(l);
   const flagged = random.filter((l) => bad.has(l)).length;

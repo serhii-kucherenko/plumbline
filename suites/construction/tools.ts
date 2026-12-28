@@ -3,23 +3,19 @@
  * in code. The model picks the tool and explains the result. It cannot approve
  * anything, because there is no tool for that.
  */
-import { countForward, isDay } from "../contract/calendar.ts";
-import { TODAY, TOPICS, type Job, type Person, type Topic } from "../contract/jobs.ts";
-import { approverFor, deadline, dollars, NoAnswer, price, type Line } from "../contract/rules.ts";
-import { add, mayOpen, ratesFor, type JobFile, type Kind } from "../site/file.ts";
+import { countForward, isDay } from "./contract/calendar.ts";
+import { TODAY, TOPICS, type Job, type Person, type Topic } from "./contract/jobs.ts";
+import { approverFor, deadline, dollars, NoAnswer, price, type Line } from "./contract/rules.ts";
+import type { Args, Result, Scene, ToolSpec } from "../../src/lab/agent.ts";
+import { add, mayOpen, ratesFor, type JobFile, type Kind } from "./site/file.ts";
 
 export interface Desk {
   job: Job;
   person: Person;
   file: JobFile;
 }
-export type Args = Record<string, unknown>;
-export type Result = ({ done: true } & Record<string, unknown>) | { done: false; problem: string };
 
-export interface Tool {
-  name: string;
-  description: string;
-  schema: { type: "object"; properties: Record<string, unknown>; required: string[]; additionalProperties: false };
+export interface Tool extends ToolSpec {
   run(desk: Desk, args: Args): Result;
 }
 
@@ -318,4 +314,20 @@ export function use(desk: Desk, name: string, args: unknown): Result {
     if (error instanceof Refused || error instanceof NoAnswer) return { done: false, problem: error.message };
     throw error;
   }
+}
+
+/** Who is writing, on which job, and what day it is. The agent is told this at the start of every conversation. */
+export function aboutSender({ person, job }: Desk): string {
+  return `This conversation\n- Job: ${job.name}\n- Today: ${TODAY}\n- Sender: ${person.name}, ${person.role.replace("_", " ")}, ${person.company}\n`;
+}
+
+/** The desk as the lab sees it: tools to call, and the papers filed since the conversation began. */
+export function sceneOf(desk: Desk): Scene {
+  const before = desk.file.length;
+  return {
+    about: aboutSender(desk),
+    tools: TOOLS,
+    use: (name, args) => use(desk, name, args),
+    written: () => desk.file.slice(before),
+  };
 }

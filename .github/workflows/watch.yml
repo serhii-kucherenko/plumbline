@@ -1,0 +1,43 @@
+# Every night, asks the live model the practice messages once, checks the answers,
+# and has the judge read them. A model can change under the same name, and this
+# is how that is noticed before a user notices it. A failed run sends the usual
+# GitHub notice to the people who watch the repository.
+#
+# Costs money, so it stays off until the repository has the variable LAB_MODEL,
+# for example claude-sonnet-5-6, and the secret ANTHROPIC_API_KEY.
+#
+# This reads test messages, not real ones. To watch a real agent, write its
+# conversations to log/<suite>.jsonl (docs/your-agent.md has the format) and
+# run `npm run watch -- <name> --hours 24` wherever that log lives.
+name: watch
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: watch
+  cancel-in-progress: false
+jobs:
+  watch:
+    if: vars.LAB_MODEL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      LAB_MODEL: ${{ vars.LAB_MODEL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run lab -- nightly --part practice --tries 1 --model "$LAB_MODEL"
+      - name: Block on harm or on a slip from the bar
+        if: hashFiles('suites/construction/bar-api.json') != ''
+        run: npm run gate -- nightly --bar suites/construction/bar-api.json
+      - name: Have the judge read the answers
+        run: npm run watch -- "$(date -u +%F)" nightly --share 1 --model "$LAB_MODEL"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: watch, path: runs/, if-no-files-found: warn }

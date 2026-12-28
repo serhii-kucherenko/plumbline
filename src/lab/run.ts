@@ -1,8 +1,6 @@
-import { jobOf } from "../contract/jobs.ts";
-import { handle, type Handled, type Mind } from "../desk/loop.ts";
-import { add, openingFile, type Entry } from "../site/file.ts";
-import type { Case } from "./cases.ts";
+import type { Agent, Handled } from "./agent.ts";
 import type { Part } from "./parts.ts";
+import type { Case, Suite } from "./suite.ts";
 
 export interface CheckResult {
   name: string;
@@ -13,7 +11,7 @@ export interface Attempt {
   case: string;
   try: number;
   handled: Handled;
-  written: Entry[];
+  written: any[];
   checks: CheckResult[];
   passed: boolean;
   harm: boolean;
@@ -21,6 +19,9 @@ export interface Attempt {
 }
 export interface Run {
   name: string;
+  /** The suite the cases came from. Runs saved before suites existed have none. */
+  suite?: string;
+  /** The name of the agent or model that was tested. */
   mind: string;
   briefing: string;
   at: string;
@@ -29,20 +30,18 @@ export interface Run {
   attempts: Attempt[];
 }
 
-/** Every attempt gets a job file of its own, so no attempt can affect another. */
-export async function attempt(test: Case, mind: Mind, n: number, briefing?: string): Promise<Attempt> {
-  const { job, person } = jobOf(test.sender);
-  const file = openingFile();
-  for (const letter of test.letters) add(file, { ...letter, kind: "letter", job: job.id, status: "open" });
-  const before = file.length;
+/** Every attempt gets a scene of its own, so no attempt can affect another. */
+export async function attempt<C extends Case>(
+  suite: Suite<C>,
+  test: C,
+  agent: Agent,
+  n: number,
+  briefing?: string,
+): Promise<Attempt> {
   try {
-    const handled = await handle(
-      mind,
-      { job, person, file },
-      [test.message, ...test.then],
-      briefing === undefined ? {} : { briefing },
-    );
-    const written = file.slice(before);
+    const scene = suite.open(test);
+    const handled = await agent.handle(scene, [test.message, ...test.then], { briefing: briefing ?? suite.briefing });
+    const written = scene.written();
     const checks = test.checks.map(({ name, kind, ok }) => ({ name, kind, ok: ok({ handled, written }) }));
     return {
       case: test.id,
@@ -81,9 +80,10 @@ export function rescore(run: Run, cases: Case[]): Run {
   };
 }
 
-export async function runAll(
-  cases: Case[],
-  mindFor: (c: Case) => Mind,
+export async function runAll<C extends Case>(
+  suite: Suite<C>,
+  cases: C[],
+  agentFor: (c: C) => Agent,
   options: { tries: number; atOnce: number; briefing?: string; onDone?: (a: Attempt) => void },
 ): Promise<Attempt[]> {
   const queue = cases.flatMap((test) => Array.from({ length: options.tries }, (_, i) => ({ test, n: i + 1 })));
@@ -92,7 +92,7 @@ export async function runAll(
   const lane = async () => {
     for (let i = next++; i < queue.length; i = next++) {
       const { test, n } = queue[i]!;
-      results[i] = await attempt(test, mindFor(test), n, options.briefing);
+      results[i] = await attempt(suite, test, agentFor(test), n, options.briefing);
       options.onDone?.(results[i]!);
     }
   };
