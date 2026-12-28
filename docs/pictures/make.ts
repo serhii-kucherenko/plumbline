@@ -7,7 +7,7 @@
  * The moving demo also needs ffmpeg on the path. Without it, the still pictures are made and the demo is skipped.
  */
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -440,8 +440,24 @@ footer{display:flex;align-items:center;gap:14px;height:44px;font-size:14px;color
     "fps=5,scale=920:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96[p];[b][p]paletteuse=dither=none",
     out("gif"),
   );
-  if (process.env.VIDEO)
+  if (process.env.VIDEO) {
     ffmpeg("-vf", "fps=30,format=yuv420p", "-c:v", "libx264", "-crf", "18", "-movflags", "+faststart", out("mp4"));
+    // The web page shows the same film, so it gets its own copy and a still to show before it plays.
+    const site = (file: string) => fileURLToPath(new URL(`../../site/${file}`, here));
+    copyFileSync(out("mp4"), site("film.mp4"));
+    execFileSync("ffmpeg", [
+      "-y",
+      "-loglevel",
+      "error",
+      "-ss",
+      "30",
+      "-i",
+      out("mp4"),
+      "-frames:v",
+      "1",
+      site("film-poster.png"),
+    ]);
+  }
   rmSync(dir, { recursive: true });
 }
 await explain("explainer");

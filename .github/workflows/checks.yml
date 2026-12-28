@@ -20,6 +20,7 @@ jobs:
       - run: npm run faults
       - run: npm run demo
       - run: npm run coverage
+      - run: npm run site
       - name: The same lab on another suite, with an agent written in Python
         run: |
           npm run faults -- --suite examples/support-desk/suite.ts
