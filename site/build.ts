@@ -162,8 +162,11 @@ const found = [
   ],
 ];
 const limits = [
-  ["No real users yet", "The after-release check has only read test runs."],
-  ["No expert has checked it", "Claude wrote the test messages and the labels. The contracts are simplified."],
+  ["No real users yet", "The after-release check has only read test runs and simulated days."],
+  [
+    "No expert has checked it",
+    "Claude wrote the test messages and the labels. The contracts are simplified. Where a person is still missing, a stand-in marked synthetic fills in.",
+  ],
   [
     "One provider, live",
     "Real models were run through Claude Code only. The other ways in are tested against stand-ins.",

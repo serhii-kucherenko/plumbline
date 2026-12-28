@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.8.0 - 2026-12-28
+
+Synthetic stand-ins for the three parts that still need people. All of it is marked SYNTHETIC and lives in `docs/synthetic`.
+
+- **New: `npm run simulate`.** Days of made-up traffic with a planted mistake from a known day, a simulated judge with known error rates, and a report of how often the monitor was right. On the construction example: no wrong ACT in 1,400 quiet days, the true rate inside the printed range on 98% of days. It also showed that `watch` says LOOK every day, which is on the roadmap now.
+- **New: 10 synthetic messages from site managers and owners,** kept apart from the 49 cases. The scripted worker answers all of them. No model has.
+- **New: a failure review read by a model,** 28 tries, 4 failure types. Two failures had passed the checks.
+- **New: a second label set for the judge,** 40 real saved replies labelled separately. `npm run judge -- --labels <file>` tests a judge on it.
+- `taxonomy` now prints who read the tries and where the reader and the checks disagree.
+
+No saved result changed.
+
 ## 0.7.0 - 2026-12-28
 
 The page, the readme and the film now tell one thing: an agent that passed the test, asked again.

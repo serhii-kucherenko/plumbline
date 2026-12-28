@@ -44,6 +44,16 @@ The methods are in place. Some of the human work they exist for is not.
 - **No human has done the open coding.** The table below is the lab's own count of failed checks across the saved runs, not a taxonomy made by reading. `npm run review -- docs/runs/practice-haiku.json` is ready for whoever does it first.
 - **`watch` has only read test runs,** never a real user's messages.
 
+### Synthetic stand-ins, until a person does it
+
+So that each of these methods has run end to end once, **[docs/synthetic](synthetic/README.md)** holds stand-ins, every one marked SYNTHETIC:
+
+- **Error analysis by a model.** 28 tries read, 8 failures, 4 failure types. Two of the failures had passed the checks.
+- **A second, separate label set for the judge.** 40 real replies from the saved runs, labelled apart from the suite's own 40. `npm run judge -- --labels docs/synthetic/judge-labels.json`.
+- **Simulated production traffic.** `npm run simulate` plants a known mistake from a known day and reports how often the monitor was right. It also adds simulated site managers and owners, the senders the coverage table found missing.
+
+None of it replaces the three points above.
+
 ### Failed tries across the saved runs
 
 615 tries in seven saved runs in [`docs/runs`](runs/), marked with the checks as they are now: 24 failed, one of them with harm.

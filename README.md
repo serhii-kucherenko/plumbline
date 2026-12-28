@@ -155,8 +155,9 @@ The worked example is an agent on the contract desk of a building site, because 
 
 ## Limits
 
-- **No real users.** `watch` has only read test runs. The nightly check exists and has never been switched on.
-- **No expert has checked it.** Claude wrote the messages, labelled the replies the judge is tested on, and read the answers. The contracts are simplified. A contracts manager should label real replies before the judge is relied on, and nobody has yet done the failure review by hand.
+- **No real users.** `watch` has only read test runs and simulated days. The nightly check exists and has never been switched on.
+- **No expert has checked it.** Claude wrote the messages, labelled the replies the judge is tested on, and read the answers. The contracts are simplified. A contracts manager should label real replies before the judge is relied on.
+- **The human parts are covered by synthetic stand-ins, not by people.** A model read the failures and named the failure types, a model labelled a second set of replies for the judge, and simulated users tested the alarm. All of it is marked SYNTHETIC and kept in one place: **[docs/synthetic](docs/synthetic/README.md)**. It shows the methods run end to end. It does not show what a person would say.
 - **Real models were only run through Claude Code.** Nothing has been run over the Anthropic API. The OpenAI-compatible adapter and the two ways to bring your own agent are tested against stand-ins (a local server, a rule-based Python agent), not against a live provider or a real framework.
 - **Five tests are back-and-forth,** three messages long at most, with the sender's lines fixed in advance.
 - **The harm checks read wording with patterns,** so an unusual phrase can slip past. The judge is the second line.
@@ -191,13 +192,14 @@ Directed by Serhii Kucherenko and built with Claude Code: Claude wrote most of t
 | `npm run judge -- today` | Test the judge, then use it on a run |
 | `npm run cascade` | See whether a cheap judge that asks a strong one saves money |
 | `npm run watch -- today --hours 24` | Check real replies from the last day |
+| `npm run simulate` | Synthetic: test that alarm on made-up days with a planted mistake. No model needed |
 | `npm run rescore -- docs/runs/haiku-1.json` | Mark a saved run again without paying for a new one |
 
 Every command takes `--suite <file>`, and the ones that run an agent take `--via`, `--agent-command` or `--agent-module`. `node src/cli.ts --help` lists every option.
 
 `compare`, `gate` and `watch` exit with 1 when something should stop, so they fit in a pipeline. For working on the code: `npm run check` (types), `npm run format` (Prettier) and `npm run pictures` (redraws every picture and both films from the saved runs) and `npm run site` (builds [the web page](https://serhii-kucherenko.github.io/plumbline/)).
 
-**In CI,** [checks.yml](.github/workflows/checks.yml) runs the types, the formatting, 88 tests, the planted mistakes, the demo, and the Python agent against the second suite. [release.yml](.github/workflows/release.yml) can ask a real model before a merge, and [watch.yml](.github/workflows/watch.yml) can ask it every night. Both cost money, so they stay off until the repository has the variable `LAB_MODEL` and the secret `ANTHROPIC_API_KEY`.
+**In CI,** [checks.yml](.github/workflows/checks.yml) runs the types, the formatting, 92 tests, the planted mistakes, the demo, and the Python agent against the second suite. [release.yml](.github/workflows/release.yml) can ask a real model before a merge, and [watch.yml](.github/workflows/watch.yml) can ask it every night. Both cost money, so they stay off until the repository has the variable `LAB_MODEL` and the secret `ANTHROPIC_API_KEY`.
 
 </details>
 
@@ -298,7 +300,7 @@ suites/construction/   the worked example: contracts, the job file, tools, 49 ca
                        the scripted worker, bar.json and sealed.json
 examples/support-desk/ the smallest suite that works, in one file
 examples/agents/       an agent in Python, and one as a TypeScript module
-test/                  88 tests
+test/                  92 tests
 docs/                  results with real models, saved runs, the guide, the methods, pictures
 site/                  the web page with the live demo, built from the saved runs
 ```

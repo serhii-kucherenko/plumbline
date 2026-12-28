@@ -148,7 +148,7 @@ const WORK: Record<Exclude<About["kind"], "follow-up">, string> = {
 };
 
 const counters = new Map<string, number>();
-function make(
+export function make(
   jobId: keyof typeof jobs,
   sender: string,
   message: string,
