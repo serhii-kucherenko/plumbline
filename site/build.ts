@@ -178,9 +178,9 @@ const page = `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Plumbline</title>
-<meta name="description" content="Your AI agent passed the test. Ask it again. Plumbline asks every question several times and blocks the release if one answer could hurt someone.">
+<meta name="description" content="Find the one answer that could hurt a customer, before your customers do. Plumbline asks your AI agent every question many times and tells you whether it is safe to release.">
 <meta property="og:title" content="Your agent passed the test. Ask it again.">
-<meta property="og:description" content="Plumbline asks every question several times and blocks the release if one answer could hurt someone. Works with any agent.">
+<meta property="og:description" content="Find the one answer that could hurt a customer, before your customers do. A release test for any AI agent.">
 <meta property="og:image" content="https://serhii-kucherenko.github.io/plumbline/social.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0b0f14">
@@ -192,9 +192,9 @@ const page = `<!doctype html>
 <nav class="top"><a class="mark" href="#top">${bob}Plumbline</a><a href="#score">The catch</a><a href="#how">How it works</a><a href="#yours">Your agent</a><a class="keep" href="${REPO}">GitHub</a></nav>
 <header class="hero" id="top">
 <div>
-<p class="label">A release test for AI agents</p>
+<p class="label">For teams about to put an AI agent in front of people</p>
 <h1>Your agent passed the test. <em>Ask it again.</em></h1>
-<p class="lead">An AI agent does not give the same answer twice. Plumbline asks every question several times, checks each answer with code, and <b>blocks the release if even one answer could hurt someone.</b></p>
+<p class="lead"><b>Find the one answer that could hurt a customer, before your customers do.</b> An AI agent answers differently every time, so one passing test proves little. Plumbline asks yours every question many times and tells you plainly: ship it, or don't, and why.</p>
 <div class="acts"><a class="btn solid" href="${REPO}">Get it on GitHub</a><a class="btn" href="#film">Watch the film</a></div>
 <p class="fine">Works with any model, any framework, any language. Free to read and try.</p>
 </div>
@@ -282,8 +282,15 @@ ${terminal
 </main>
 
 <footer class="night"><div class="wrap">
-<p>Directed by Serhii Kucherenko and built with Claude Code: Claude wrote most of the code and the test messages. Working on an agent that must not get things wrong? I'm on <a href="https://www.linkedin.com/in/serhii-kucherenko">LinkedIn</a>.</p>
-<p>Plumbline is public to read and to try. It is not open source: ask before any real use. <a href="${REPO}/blob/main/LICENSE.md">Licence</a> · <a href="${REPO}">GitHub</a> · Copyright 2026 Serhii Kucherenko.</p>
+<div class="ask-me">
+<h2>Shipping an agent that must not get things wrong?</h2>
+<div><p>I test agents like this before they reach people.</p><a class="btn solid" href="https://www.linkedin.com/in/serhii-kucherenko">Talk to Serhii</a></div>
+</div>
+<div class="base">
+<a class="mark" href="#top">${bob}Plumbline</a>
+<nav><a href="${REPO}">GitHub</a><a href="${REPO}/blob/main/docs/results.md">Results</a><a href="${REPO}#limits">Limits</a><a href="${REPO}/blob/main/docs/synthetic/README.md">Synthetic data</a><a href="${REPO}/blob/main/LICENSE.md">Licence</a></nav>
+<p>© 2026 Serhii Kucherenko. Free to read and try. Ask before any real use.</p>
+</div>
 </div></footer>
 
 <script type="application/json" id="data">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>
