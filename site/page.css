@@ -826,18 +826,66 @@ pre em {
   margin-top: 26px;
 }
 footer {
-  padding: 44px 0 72px;
-  font-size: 15px;
+  padding: 96px 0 40px;
   color: var(--night-mute);
 }
-footer p {
-  max-width: 60em;
+.ask-me {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 40px;
+  align-items: end;
+  padding-bottom: 72px;
 }
-footer p + p {
-  margin-top: 10px;
-}
-footer a {
+.ask-me h2 {
   color: var(--night-ink);
+  max-width: 13em;
+}
+.ask-me p {
+  font-size: 19px;
+  margin-bottom: 20px;
+}
+.base {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 16px 36px;
+  align-items: center;
+  padding-top: 26px;
+  border-top: 1px solid var(--night-line);
+  font-size: 14.5px;
+}
+.base .mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--night-ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+.base .mark svg {
+  width: 9px;
+  height: 22px;
+  flex: none;
+}
+.base nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+}
+.base nav a {
+  color: var(--night-mute);
+  text-decoration: none;
+}
+.base nav a:hover {
+  color: var(--night-ink);
+}
+@media (max-width: 860px) {
+  .ask-me,
+  .base {
+    grid-template-columns: 1fr;
+  }
+  .ask-me {
+    padding-bottom: 48px;
+  }
 }
 
 .grid > *,

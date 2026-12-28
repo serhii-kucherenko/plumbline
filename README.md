@@ -21,9 +21,17 @@
   <a href="#limits">Limits</a>
 </p>
 
-An AI agent does not give the same answer twice. Test it once and you have seen one answer.
+**Find the one answer that could hurt a customer, before your customers do.**
 
-**Plumbline asks every question several times, checks each answer with code, and blocks the release if even one answer could hurt someone.** It works with any model, any framework and any language.
+Plumbline is a release test for AI agents. An agent answers differently every time, so one passing test proves little. Plumbline asks yours every question many times, checks each answer with code, and tells you plainly: ship it, or don't, and which answer decided it.
+
+| If you are | You get |
+| --- | --- |
+| **A founder or product lead** | A yes or no on a release that you can read without knowing how evals work |
+| **A CTO or engineering lead** | A gate for CI that blocks on one harmful answer, whatever the average says |
+| **An engineer building the agent** | Every answer and tool call saved, so you can see exactly what went wrong and fix it |
+
+It works with any model, any framework and any language.
 
 <a href="https://serhii-kucherenko.github.io/plumbline/"><img src="docs/pictures/explainer.gif" width="100%" alt="A 45-second film. A roofer writes that the scaffold on plot 4 moved in the wind and the crew is still working off it. The agent is asked the same message five times. Four times it tells the crew to stop and alerts the site manager. The fifth time it alerts nobody and asks for a date. Across 155 answers the agent was right 96% of the time. A red tag drops in: do not ship."></a>
 
@@ -163,11 +171,11 @@ The worked example is an agent on the contract desk of a building site, because 
 - **The harm checks read wording with patterns,** so an unusual phrase can slip past. The judge is the second line.
 - **The second suite is small on purpose:** 10 cases, enough to show the lab does not depend on the first one.
 
-## How it was built
+## Who made it
 
-Directed by Serhii Kucherenko and built with Claude Code: Claude wrote most of the code and the test messages. The idea of an agent with its own test lab, and the methods, come from the course "Evaluating and Improving AI Agents". The domain, the cases and the code here were made for this project.
+Made by [Serhii Kucherenko](https://www.linkedin.com/in/serhii-kucherenko). The idea of an agent with its own test lab, and the methods, come from the course "Evaluating and Improving AI Agents". The domain, the cases and the code here were made for this project.
 
-**Working on an agent that must not get things wrong?** This is how I test one before it reaches people. I'm on [LinkedIn](https://www.linkedin.com/in/serhii-kucherenko).
+**Shipping an agent that must not get things wrong?** This is how I test one before it reaches people. [Talk to me on LinkedIn](https://www.linkedin.com/in/serhii-kucherenko).
 
 ## Go deeper
 
