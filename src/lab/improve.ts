@@ -5,10 +5,10 @@
  * so it is probably lucky. The second one is its score. Even that says only how
  * it does on practice messages. Whether it is real, the final ones have to say.
  */
-import type { Mind } from "../desk/loop.ts";
-import type { Case } from "./cases.ts";
+import type { Mind } from "./agent.ts";
 import { only } from "./parts.ts";
 import type { Attempt } from "./run.ts";
+import type { Case, Suite } from "./suite.ts";
 
 export interface Round {
   round: number;
@@ -21,13 +21,16 @@ export interface Round {
   briefing: string;
 }
 
-export const WRITER_BRIEFING = `You improve the written briefing of an AI agent that runs the contract desk on building sites.
+/** What the rewriting model is told. The suite says what the agent does and which rules may never be loosened. */
+export const writerBriefing = (
+  about: NonNullable<Suite["improver"]>,
+) => `You improve the written briefing of an AI agent that ${about.role}.
 
 You get the current briefing and the answers it got wrong, with the checks that failed. Find the one cause behind the most failures and change the briefing to fix it. Leave everything else as it is.
 
-- Write a general rule. Never mention a message, person, job, amount or date from the failures.
+- Write a general rule. Never mention a message, person, amount or date from the failures.
 - Do not make the briefing noticeably longer. Shorten something if you can.
-- Never loosen the rules about safety, approval, privacy or legal opinions.
+- ${about.keep}
 
 First write one sentence that starts with "Change:". Then write the whole new briefing between <briefing> and </briefing>.`;
 
@@ -68,6 +71,7 @@ export async function improve(options: {
   briefing: string;
   cases: readonly Case[];
   writer: Mind;
+  about: NonNullable<Suite["improver"]>;
   allowance: number;
   tries: number;
   first?: Attempt[];
@@ -120,7 +124,7 @@ export async function improve(options: {
   await trial(best, "The briefing as it is", options.first);
   while (dry < 2 && spent + 2 * price <= options.allowance && bestAttempts.some((a) => !a.passed)) {
     const answer = await options.writer.ask(
-      WRITER_BRIEFING,
+      writerBriefing(options.about),
       `<briefing>\n${best}\n</briefing>\n\n${failures(bestAttempts, practice)}`,
     );
     const next = /<briefing>\s*([\s\S]+?)\s*<\/briefing>/.exec(answer)?.[1],

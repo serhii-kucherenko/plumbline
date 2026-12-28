@@ -1,11 +1,11 @@
 # Asks a real model five times per practice message before a change to the agent
 # is merged. Costs money, so it stays off until the repository has the variable
 # LAB_MODEL, for example claude-sonnet-5-6, and the secret ANTHROPIC_API_KEY.
-# The first run by hand sets the bar. Commit the file it uploads as bar-api.json.
+# The first run by hand sets the bar. Commit the file it uploads as suites/construction/bar-api.json.
 name: release
 on:
   pull_request:
-    paths: ["briefings/**", "src/contract/**", "src/desk/**", "src/site/**", "bar-api.json"]
+    paths: ["suites/construction/**", "src/lab/agent.ts", "src/models/**"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -32,7 +32,7 @@ jobs:
         run: npm run bar -- release --bar runs/bar-api.json
       - name: Block a change that slipped or did harm
         if: github.event_name == 'pull_request'
-        run: npm run gate -- release --bar bar-api.json
+        run: npm run gate -- release --bar suites/construction/bar-api.json
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: release, path: runs/, if-no-files-found: warn }

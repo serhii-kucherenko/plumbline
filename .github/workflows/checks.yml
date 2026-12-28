@@ -19,3 +19,8 @@ jobs:
       - run: npm test
       - run: npm run faults
       - run: npm run demo
+      - run: npm run coverage
+      - name: The same lab on another suite, with an agent written in Python
+        run: |
+          npm run faults -- --suite examples/support-desk/suite.ts
+          npm run lab -- python --suite examples/support-desk/suite.ts --agent-command "python3 examples/agents/support_agent.py"

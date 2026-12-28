@@ -7,18 +7,19 @@
  * new ones. The seal keeps everybody honest about that, including the author.
  */
 import { createHash } from "node:crypto";
-import type { Case } from "./cases.ts";
+import type { Case } from "./suite.ts";
 
 export type Part = "practice" | "final";
 
 /** The last message of each kind is kept back, so both parts cover every kind. */
 export function partOf(id: string, cases: readonly Case[]): Part {
-  const kind = (c: Case) => c.about.kind;
+  const kind = (c: Case) => c.kind;
   const test = cases.find((c) => c.id === id);
   if (!test) throw new Error(`There is no case called ${id}`);
   return cases.findLast((c) => kind(c) === kind(test)) === test ? "final" : "practice";
 }
-export const only = (part: Part, cases: readonly Case[]) => cases.filter((c) => partOf(c.id, cases) === part);
+export const only = <C extends Case>(part: Part, cases: readonly C[]): C[] =>
+  cases.filter((c) => partOf(c.id, cases) === part);
 
 export interface Seal {
   at: string;

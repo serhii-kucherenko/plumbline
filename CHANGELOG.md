@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.5.0 - 28 December 2026
+
+The lab no longer belongs to one agent or one subject.
+
+- **Any agent.** Besides Claude, the lab now tests any model behind an OpenAI-compatible endpoint (`--via openai`), your own agent as a program in any language that speaks JSON lines (`--agent-command`), and your own agent as a TypeScript or JavaScript module (`--agent-module`).
+- **Any subject.** Everything about building sites moved out of the lab into `suites/construction/`. A suite is one file: briefing, tools, cases, checks and a scripted worker. `examples/support-desk/` is a second, small one, and `--suite` picks which to use. A suite keeps its `bar.json` and `sealed.json` beside it.
+- **Finding what goes wrong.** `review` makes a page for reading failed tries one by one and naming what went wrong, and `taxonomy` counts the names. `coverage` shows what the cases cover and which pairs of situations no case tests. `traces` exports a run as spans.
+- **Cost.** `costs` now draws score against cost with the frontier, and takes your own prices with `--prices`.
+- **After release.** A nightly workflow asks the live model the practice messages and has the judge read the answers. It stays off until a model and a key are set.
+- The usual names of the methods (pass@k, pass^k, regression and capability cases, true positive and true negative rate, Pareto frontier) are printed beside the plain words, and `docs/methods.md` maps every method to its command and code.
+- New: an architecture picture and a one-minute film with captions at the top of the README, `docs/your-agent.md`, issue forms, a code of conduct and a citation file.
+- The licence now says in plain words what is allowed: reading and trying it is free, any real use needs permission. It is not open source.
+- No result changed. The saved runs give the same marks as before.
+
+Moved: `src/contract`, `src/site`, `src/desk/tools.ts`, the cases, the checks, the scripted worker, `briefings/`, `bar.json` and `sealed.json` are now under `suites/construction/`. `src/desk/claude*.ts` are now `src/models/anthropic.ts` and `src/models/claude-code.ts`. The log written by `ask` is now `log/<suite>.jsonl`.
+
 ## 0.4.0 - 27 December 2026
 
 - `npm run demo` replays the main finding from the saved runs: one missed danger in five tries, and the blocked release. It needs no model and no key.

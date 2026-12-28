@@ -1,5 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
-import type { Mind, Move, Talk, Usage } from "./loop.ts";
+import type { Mind, Move, Talk, Usage } from "../lab/agent.ts";
 
 type Effort = "low" | "medium" | "high";
 

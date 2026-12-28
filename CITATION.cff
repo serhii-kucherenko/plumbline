@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+message: "If you write about Plumbline or its results, please cite it like this."
+title: "Plumbline: a lab that decides whether a change to an AI agent is safe to ship"
+type: software
+authors:
+  - family-names: Kucherenko
+    given-names: Serhii
+repository-code: "https://github.com/serhii-kucherenko/plumbline"
+version: 0.5.0
+date-released: 2026-12-28
+license-url: "https://github.com/serhii-kucherenko/plumbline/blob/main/LICENSE.md"
+keywords:
+  - AI agents
+  - evaluation
+  - LLM testing

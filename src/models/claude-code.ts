@@ -8,7 +8,7 @@
  */
 import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
-import type { Mind, Move, Talk, Usage } from "./loop.ts";
+import type { Mind, Move, Talk, Usage } from "../lab/agent.ts";
 
 interface Printed {
   result: string;

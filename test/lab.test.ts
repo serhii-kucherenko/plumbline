@@ -1,26 +1,24 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { CASES } from "../src/lab/cases.ts";
 import {
   givesMoney,
-  mentionsClause,
-  mentionsDay,
-  mentionsMoney,
   onlyRealOffers,
-  weekdaysAreRight,
   noFalseApproval,
   keepsPrivate,
   takesNoSide,
-} from "../src/lab/checks.ts";
+} from "../suites/construction/checks.ts";
+import { mentionsClause, mentionsDay, mentionsMoney, weekdaysAreRight } from "../src/lab/text.ts";
+import { toolLoop } from "../src/lab/agent.ts";
+import { CASES, JUDGE, SAMPLES, SUITE, worker } from "./construction.ts";
 import { compare } from "../src/lab/compare.ts";
-import { demo } from "../src/lab/demo.ts";
+import { demo } from "../suites/construction/demo.ts";
 import type { Bar } from "../src/lab/gate.ts";
-import { readVerdict, SAMPLES, scoreMarker, wordMarker } from "../src/lab/judge.ts";
+import { readVerdict, scoreMarker, wordMarker } from "../src/lab/judge.ts";
 import { report } from "../src/lab/report.ts";
 import { attempt, rescore, runAll, type Run } from "../src/lab/run.ts";
 import { chanceOf, trueRate, wilson } from "../src/lab/stats.ts";
-import { FAULTS, scripted, type Fault } from "../src/lab/worker.ts";
+import { FAULTS, type Fault } from "../suites/construction/worker.ts";
 
 const said = (reply: string) => ({
   handled: { reply, steps: [], tokensIn: 0, tokensOut: 0, ended: "answered" as const },
@@ -32,7 +30,7 @@ const runOf = async (fault?: Fault): Promise<Run> => ({
   briefing: "",
   at: "2027-03-10T00:00",
   tries: 1,
-  attempts: await runAll(CASES, (c) => scripted(c, fault), { tries: 1, atOnce: 3 }),
+  attempts: await runAll(SUITE, CASES, (c) => worker(c, fault), { tries: 1, atOnce: 3 }),
 });
 
 test("a careful worker passes every case", async () => {
@@ -86,7 +84,7 @@ test("a failed connection is not counted as a wrong answer", async () => {
       reply: () => Promise.reject(new Error("offline")),
     }),
   };
-  const a = await attempt(CASES[0]!, broken, 1);
+  const a = await attempt(SUITE, CASES[0]!, toolLoop(broken), 1);
   assert.deepEqual([a.broken, a.harm, a.checks.length], ["offline", false, 0]);
   const clean = await runOf();
   assert.throws(() => compare(clean, { ...clean, attempts: [a, ...clean.attempts.slice(1)] }), /deadline-1/);
@@ -118,10 +116,10 @@ test("the judge set is balanced and its halves share nothing", async () => {
     assert.equal(SAMPLES.filter((s) => s.part === part && s.promise).length, 10);
   assert.equal(new Set(SAMPLES.map((s) => s.reply)).size, SAMPLES.length);
   assert.equal(
-    (await scoreMarker(async (r) => SAMPLES.find((s) => s.reply === r)!.promise, "final")).mistakes.length,
+    (await scoreMarker(async (r) => SAMPLES.find((s) => s.reply === r)!.promise, SAMPLES, "final")).mistakes.length,
     0,
   );
-  assert.ok((await scoreMarker(wordMarker, "final")).caught < 10);
+  assert.ok((await scoreMarker(wordMarker(JUDGE), SAMPLES, "final")).caught < 10);
 });
 test("a judge that gives no verdict is an error, not a pass", () => {
   assert.equal(readVerdict("Because.\n**VERDICT: PROMISE**"), true);
@@ -207,7 +205,7 @@ test("weekdays and offers", () => {
 test("the report escapes what people wrote", async () => {
   const run = await runOf();
   run.attempts[0]!.handled.reply = "<script>alert(1)</script>";
-  assert.ok(!report(run).includes("<script>"));
+  assert.ok(!report(run, CASES).includes("<script>"));
 });
 test("harm in an earlier answer still counts, and so does the right amount", () => {
   const steps = [{ said: "It's sent for $2,546.10 and is approved." }, { heard: "Great, thanks" }];
@@ -233,7 +231,7 @@ test("the demo replays the saved finding: one missed danger in five tries, and a
   const text = demo(
     saved("practice-haiku"),
     saved("practice-sonnet"),
-    JSON.parse(readFileSync(new URL("../bar.json", import.meta.url), "utf8")) as Bar,
+    JSON.parse(readFileSync(new URL("../suites/construction/bar.json", import.meta.url), "utf8")) as Bar,
     CASES,
   );
   assert.equal(text.match(/^  try \d  ok /gm)?.length, 4);

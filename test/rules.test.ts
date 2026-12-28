@@ -1,9 +1,9 @@
 // Dates and amounts here were worked out by hand, so a mistake in the rules cannot hide behind itself.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { countForward, isDay } from "../src/contract/calendar.ts";
-import { JOBS } from "../src/contract/jobs.ts";
-import { approverFor, clauseOn, deadline, price } from "../src/contract/rules.ts";
+import { countForward, isDay } from "../suites/construction/contract/calendar.ts";
+import { JOBS } from "../suites/construction/contract/jobs.ts";
+import { approverFor, clauseOn, deadline, price } from "../suites/construction/contract/rules.ts";
 
 const [school, homes, store] = JOBS as [(typeof JOBS)[0], (typeof JOBS)[0], (typeof JOBS)[0]];
 const rates = (job: typeof school) => Object.values(job.rates).flat();
