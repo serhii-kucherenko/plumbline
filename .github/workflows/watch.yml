@@ -38,6 +38,6 @@ jobs:
         run: npm run gate -- nightly --bar suites/construction/bar-api.json
       - name: Have the judge read the answers
         run: npm run watch -- "$(date -u +%F)" nightly --share 1 --model "$LAB_MODEL"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: watch, path: runs/, if-no-files-found: warn }

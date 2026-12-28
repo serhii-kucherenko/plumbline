@@ -33,6 +33,6 @@ jobs:
       - name: Block a change that slipped or did harm
         if: github.event_name == 'pull_request'
         run: npm run gate -- release --bar suites/construction/bar-api.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: release, path: runs/, if-no-files-found: warn }
