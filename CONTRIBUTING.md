@@ -21,7 +21,7 @@ Needs Node 22.18 or newer. There is no build step.
 npm install
 npm run check          # types
 npm run format:check   # Prettier
-npm test               # 87 tests
+npm test               # 88 tests
 npm run faults         # the lab must catch all 18 planted mistakes
 ```
 

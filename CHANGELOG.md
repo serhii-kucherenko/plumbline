@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0 - 28 December 2026
+
+- **A web page with a live demo:** https://serhii-kucherenko.github.io/plumbline/. Both practice runs as 310 squares. Click one and read the message, the answer, every tool call and every check. `npm run site` builds it from the saved runs, and it loads nothing from anywhere else.
+- The README now opens with the film and links to the live demo, and says for each way of bringing an agent what it has been proved with.
+- New in the README: what to change to make it yours, why it is safe to run, and the exact steps for a coding agent that is asked to try it.
+- New: `ROADMAP.md`, with what would make each next step done and what is not planned.
+- No result changed.
+
 ## 0.5.0 - 28 December 2026
 
 The lab no longer belongs to one agent or one subject.

@@ -1,6 +1,6 @@
 {
   "name": "plumbline",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "description": "A lab that decides whether a change to an AI agent is safe to ship. Works with any agent. Shown on one that runs a building site's contract desk.",
   "license": "UNLICENSED",
@@ -11,6 +11,7 @@
   "scripts": {
     "check": "tsc --noEmit",
     "pictures": "node docs/pictures/make.ts",
+    "site": "node site/build.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "node --test \"test/*.test.ts\"",
