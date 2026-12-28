@@ -29,7 +29,7 @@ jobs:
       LAB_MODEL: ${{ vars.LAB_MODEL }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm run lab -- nightly --part practice --tries 1 --model "$LAB_MODEL"
