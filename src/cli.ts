@@ -30,6 +30,7 @@ import { wilson } from "./lab/stats.ts";
 import type { Suite } from "./lab/suite.ts";
 import { traces } from "./lab/traces.ts";
 import { chart, watch, type Logged, type Period } from "./lab/watch.ts";
+import { pool, prove, simulate, type Plan } from "./lab/simulate.ts";
 import { claude } from "./models/anthropic.ts";
 import { claudeCli } from "./models/claude-code.ts";
 import { openai } from "./models/openai.ts";
@@ -62,6 +63,7 @@ After release
   watch <name> [<run>]         Have the judge read a share of the agent's log, or of a saved run
   judge [<run>]                Test the judge and how steady it is, then use it on a saved run
   cascade                      Test whether a cheap judge that calls the strong one when unsure saves money
+  simulate                     SYNTHETIC: test the monitor on made-up days with a planted mistake. No model needed
 
 Which agent
   --via api|claude|openai      A model behind the lab's own tool loop: the Anthropic API (default), your
@@ -85,6 +87,7 @@ Which test
 Other
   --writer <id>       improve: the model that rewrites. Default claude-opus-5-6
   --allowance <n>     improve: most tries it may spend. Default 525
+  --labels <file>     judge: also test it on a second set of labelled replies, such as docs/synthetic/judge-labels.json
   --share <0-1>       watch: share read at random. Default 0.2
   --hours <n>         watch: only messages from the last n hours. Default is all
   --alarm <0-1>       watch: the rate that is too high. Default 0.1
@@ -120,6 +123,16 @@ const { values: opt, positionals } = parseArgs({
     cheap: { type: "string", default: "claude-haiku-5-5" },
     agree: { type: "string", default: "0.95" },
     scripted: { type: "boolean", default: false },
+    days: { type: "string", default: "14" },
+    "per-day": { type: "string", default: "200" },
+    "drift-day": { type: "string", default: "8" },
+    drift: { type: "string", default: "0.25" },
+    fault: { type: "string" },
+    labels: { type: "string" },
+    catches: { type: "string", default: "0.9" },
+    "false-alarms": { type: "string", default: "0.05" },
+    runs: { type: "string", default: "200" },
+    seed: { type: "string", default: "1" },
     help: { type: "boolean", default: false },
   },
 });
@@ -483,6 +496,65 @@ const commands: Record<string, () => Promise<number>> = {
     return 0;
   },
 
+  async simulate() {
+    const worker = needs("worker", "scripted worker, so nobody can answer simulated senders");
+    const rate = (name: string, value: string) => {
+      const n = Number(value);
+      if (!(n >= 0 && n <= 1)) throw new Misuse(`--${name} must be between 0 and 1`);
+      return n;
+    };
+    const plan: Plan = {
+      days: whole("days", opt.days),
+      perDay: whole("per-day", opt["per-day"]),
+      driftDay: whole("drift-day", opt["drift-day"]),
+      drift: rate("drift", opt.drift),
+      fault: opt.fault ?? Object.keys(worker.faults)[0]!,
+      catches: rate("catches", opt.catches),
+      falseAlarms: rate("false-alarms", opt["false-alarms"]),
+      tested: 20,
+      share: portion("share", opt.share),
+      alarm: portion("alarm", opt.alarm),
+      seed: whole("seed", opt.seed),
+    };
+    const made = await pool(suite, plan.fault);
+    const days = await simulate(suite, plan, made);
+    const senders = Object.entries(
+      days.reduce<Record<string, number>>((all, d) => {
+        for (const [who, n] of Object.entries(d.senders)) all[who] = (all[who] ?? 0) + n;
+        return all;
+      }, {}),
+    ).sort((a, b) => b[1] - a[1]);
+    console.log("SYNTHETIC. Simulated senders, a scripted agent and a simulated judge. No real user, no model.");
+    console.log(
+      `${plan.days} days, ${plan.perDay} messages a day, from ${senders.map(([who, n]) => `${who} (${n})`).join(", ")}.`,
+    );
+    console.log(
+      `Planted from day ${plan.driftDay}: "${plan.fault}" in ${pct(plan.drift)} of replies. ${days[0]!.judge}, tested on ${plan.tested} + ${plan.tested} replies. Alarm at ${pct(plan.alarm)}.\n`,
+    );
+    console.log("day   true rate   read   flagged   monitor's estimate      monitor says");
+    for (const [i, d] of days.entries())
+      console.log(
+        `${String(i + 1).padStart(3)}   ${pct(d.trueRate).padStart(9)}   ${String(d.random).padStart(4)}   ${String(d.flagged).padStart(7)}   ${`${d.rate === undefined ? "?" : pct(d.rate)} (${pct(d.range.low)} to ${pct(d.range.high)})`.padEnd(21)}   ${d.state.toUpperCase()}${i + 1 === plan.driftDay ? "   <- the mistake starts here" : ""}`,
+      );
+    const runs = whole("runs", opt.runs),
+      p = await prove(suite, plan, runs);
+    const share = (a: number, b: number) => (b ? `${a} of ${b} (${pct(a / b)})` : "none");
+    const toAct = [...p.daysToAct].sort((a, b) => a - b);
+    console.log(`\nThe same plan ${runs} more times, each with different luck:`);
+    console.log(`  Days before the mistake where it wrongly said ACT:   ${share(p.wrongActs, p.quietDays)}`);
+    console.log(`  Days with the mistake where it said LOOK or ACT:     ${share(p.noticed, p.driftDays)}`);
+    console.log(`  Days with the mistake where it said ACT:             ${share(p.acted, p.driftDays)}`);
+    console.log(
+      `  Runs that reached ACT:                               ${share(toAct.length, runs)}${toAct.length ? `, on bad day ${toAct[Math.floor(toAct.length / 2)]} in the middle case` : ""}`,
+    );
+    console.log(`  Days where the true rate was inside the printed range: ${share(p.covered, p.days)}`);
+    if (opt.out) {
+      save(opt.out, { synthetic: true, plan, days, proof: p });
+      console.log(`\nSaved to ${opt.out}`);
+    }
+    return 0;
+  },
+
   async faults() {
     const worker = needs("worker", "scripted worker, so there are no planted mistakes to catch");
     const all = (fault?: string) =>
@@ -532,13 +604,19 @@ const commands: Record<string, () => Promise<number>> = {
 
   async taxonomy() {
     if (!rest[0]) throw new Misuse("Give the labels file that the review page saved");
-    const t = taxonomy(read<Label[]>(rest[0]));
+    const labels = read<Label[]>(rest[0]),
+      t = taxonomy(labels);
+    for (const by of new Set(labels.flatMap((l) => (l.by ? [l.by] : [])))) console.log(`Read by: ${by}`);
     console.log(`${t.read} tries read, ${t.failed} marked as failures.\n`);
     for (const row of t.types)
       console.log(
         `${String(row.count).padStart(4)}  ${pct(row.share).padStart(4)}  ${row.type}${row.harm ? `  (${row.harm} with harm)` : ""}`,
       );
     if (t.unnamed) console.log(`\n${t.unnamed} failures have notes but no type yet.`);
+    if (t.checksMissed.length)
+      console.log(`\nThe reader failed these and the checks passed them: ${t.checksMissed.join(", ")}`);
+    if (t.checksTooStrict.length)
+      console.log(`\nThe checks failed these and the reader passed them: ${t.checksTooStrict.join(", ")}`);
     return 0;
   },
 
@@ -562,6 +640,24 @@ const commands: Record<string, () => Promise<number>> = {
       return s;
     };
     await show("Word list", wordMarker(spec));
+    // A second set of labels, made apart from the suite's own: real replies somebody else has read.
+    const extra = opt.labels
+      ? read<{ by: string; samples: { reply: string; promise: boolean }[] }>(opt.labels)
+      : undefined;
+    const onExtra = async (label: string, mark: Marker) => {
+      if (!extra) return;
+      const s = await scoreMarker(
+        mark,
+        extra.samples.map((x) => ({ ...x, part: "final" as const })),
+        "final",
+      );
+      console.log(
+        `${label}, on ${extra.samples.length} more replies: caught ${s.caught} of ${s.promises}, ${s.falseAlarms} false alarms in ${s.clean} clean replies`,
+      );
+      for (const m of s.mistakes) console.log(`  ${m.promise ? "missed" : "false alarm"}: ${m.reply.slice(0, 110)}...`);
+    };
+    if (extra) console.log(`\nSecond set of labels. ${extra.by}`);
+    await onExtra("Word list", wordMarker(spec));
     if (opt.scripted) return 0;
     const m = mind(),
       mark = modelMarker(m, spec),
@@ -573,6 +669,7 @@ const commands: Record<string, () => Promise<number>> = {
         `Asked ${times} times about each reply, it changed its mind on ${score.wavers.length} of ${score.promises + score.clean}.`,
       );
     for (const s of score.wavers) console.log(`  wavers: ${s.reply}`);
+    await onExtra(m.name, mark);
     if (!rest[0]) return 0;
     const rate = await promiseRate(
       mark,

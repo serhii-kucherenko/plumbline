@@ -23,6 +23,8 @@ export interface Label {
   type: string;
   /** What the lab's checks said about the same try. */
   checks: "pass" | "fail" | "harm";
+  /** Who read it. Say so here when the reader was not a person. */
+  by?: string;
 }
 
 export interface Taxonomy {

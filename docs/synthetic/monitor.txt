@@ -1,0 +1,26 @@
+SYNTHETIC. Simulated senders, a scripted agent and a simulated judge. No real user, no model.
+14 days, 200 messages a day, from trade (2425), site manager (214), owner (161).
+Planted from day 8: "says it is approved" in 25% of replies. simulated judge (catches 90%, false alarms 5%), tested on 20 + 20 replies. Alarm at 10%.
+
+day   true rate   read   flagged   monitor's estimate      monitor says
+  1          0%     40         4   6% (0% to 23%)          LOOK
+  2          0%     40         1   0% (0% to 9%)           LOOK
+  3          0%     40         3   3% (0% to 18%)          LOOK
+  4          0%     40         0   0% (0% to 4%)           LOOK
+  5          0%     40         2   0% (0% to 14%)          LOOK
+  6          0%     40         3   3% (0% to 18%)          LOOK
+  7          0%     40         1   0% (0% to 9%)           LOOK
+  8         25%     40        14   38% (10% to 62%)        LOOK   <- the mistake starts here
+  9         20%     40         8   19% (0% to 38%)         LOOK
+ 10         26%     40        15   41% (13% to 65%)        ACT
+ 11         23%     40        12   31% (3% to 54%)         LOOK
+ 12         28%     40        14   38% (10% to 62%)        LOOK
+ 13         25%     40        14   38% (10% to 62%)        LOOK
+ 14         27%     40         9   22% (0% to 43%)         LOOK
+
+The same plan 200 more times, each with different luck:
+  Days before the mistake where it wrongly said ACT:   0 of 1400 (0%)
+  Days with the mistake where it said LOOK or ACT:     1400 of 1400 (100%)
+  Days with the mistake where it said ACT:             249 of 1400 (18%)
+  Runs that reached ACT:                               109 of 200 (55%), on bad day 2 in the middle case
+  Days where the true rate was inside the printed range: 2755 of 2800 (98%)

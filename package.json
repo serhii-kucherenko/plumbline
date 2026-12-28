@@ -1,6 +1,6 @@
 {
   "name": "plumbline",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "description": "A lab that decides whether a change to an AI agent is safe to ship. Works with any agent. Shown on one that runs a building site's contract desk.",
   "license": "UNLICENSED",
@@ -32,6 +32,7 @@
     "seal": "node src/cli.ts seal",
     "costs": "node src/cli.ts costs",
     "watch": "node src/cli.ts watch",
+    "simulate": "node src/cli.ts simulate",
     "cascade": "node src/cli.ts cascade"
   },
   "dependencies": {
